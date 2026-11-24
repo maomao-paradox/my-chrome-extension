@@ -39,6 +39,9 @@ import MASwitch from "@/components/switch/main";
 import TextScramble, {
   DEFAULT_TEXT_SCRAMBLE_PHRASES,
 } from "@/components/TextScramble";
+import CharacterSphere, {
+  DEFAULT_CHARACTERS,
+} from "@/components/CharacterSphere";
 import AnimatedTextFill from "@/components/richtext/AnimatedTextFill";
 import MaMarkdown from "@/components/richtext/MaMarkdown";
 import RollingText from "@/components/richtext/RollingText";
@@ -50,6 +53,7 @@ interface PropertyInfo {
   name: string;
   type: string;
   description: string;
+  control?: "color";
   options?: string[];
   defaultValue?: string | number | boolean | string[];
   defaultValues?: Record<string, string | number | boolean | string[]>;
@@ -196,6 +200,7 @@ type PreviewKind =
   | "push-particles"
   | "aladdin"
   | "signal-glitch-card"
+  | "character-sphere"
   | "chromatic-text"
   | "sliced-text"
   | "text-scramble"
@@ -621,6 +626,31 @@ const COMPONENTS: ComponentInfo[] = [
       },
     ],
     detailLayout: "top-split",
+  },
+  {
+    id: "character-sphere",
+    name: "Character Sphere",
+    category: "MOTION / CANVAS",
+    source: "src/components/CharacterSphere.tsx",
+    description: "将字符排列成持续旋转的粒子球，可自定义字符颜色和字符数组。",
+    preview: "character-sphere",
+    height: "tall",
+    detailLayout: "top-split",
+    properties: [
+      {
+        name: "color",
+        type: "string",
+        control: "color",
+        description: "字符颜色，默认使用原模板的绿色。",
+        defaultValue: "#46ff8c",
+      },
+      {
+        name: "characters",
+        type: "string[]",
+        description: "参与球体绘制的字符数组，每行一个字符。",
+        defaultValue: DEFAULT_CHARACTERS,
+      },
+    ],
   },
   {
     id: "chromatic-text",
@@ -1266,6 +1296,22 @@ function Preview({
           <SignalGlitchCard text={String(props.text ?? "TEXT GLITCH")} />
         </div>
       );
+    case "character-sphere":
+      return (
+        <div className="art art--character-sphere">
+          <CharacterSphere
+            color={String(props.color ?? "#46ff8c")}
+            characters={
+              Array.isArray(props.characters)
+                ? props.characters.filter(
+                    (character): character is string =>
+                      typeof character === "string",
+                  )
+                : DEFAULT_CHARACTERS
+            }
+          />
+        </div>
+      );
     case "chromatic-text":
       return (
         <div className="art art--chromatic">
@@ -1837,7 +1883,19 @@ function App() {
                                   </dd>
                                 </div>
                                 <dd className="property-editor">
-                                  {isBoolean ? (
+                                  {property.control === "color" ? (
+                                    <input
+                                      type="color"
+                                      value={String(currentValue)}
+                                      aria-label={`${property.name} 颜色`}
+                                      onChange={(event) =>
+                                        updatePropertyValue(
+                                          propertyKey,
+                                          event.target.value,
+                                        )
+                                      }
+                                    />
+                                  ) : isBoolean ? (
                                     <label className="property-checkbox">
                                       <input
                                         type="checkbox"
@@ -1981,7 +2039,19 @@ function App() {
                                 </dd>
                               </div>
                               <dd className="property-editor">
-                                {isBoolean ? (
+                                {property.control === "color" ? (
+                                  <input
+                                    type="color"
+                                    value={String(currentValue)}
+                                    aria-label={`${property.name} 颜色`}
+                                    onChange={(event) =>
+                                      updatePropertyValue(
+                                        propertyKey,
+                                        event.target.value,
+                                      )
+                                    }
+                                  />
+                                ) : isBoolean ? (
                                   <label className="property-checkbox">
                                     <input
                                       type="checkbox"

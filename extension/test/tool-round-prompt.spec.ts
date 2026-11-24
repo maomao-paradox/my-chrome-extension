@@ -9,12 +9,14 @@
  *   4. 有历史时复制而不是原地修改
  *   5. 本轮有文本 → 插入 assistant 消息；无文本 → 只保留 user 消息
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ChatHistoryMessage } from "@/types/web-mcp";
 import {
     MAX_TOOL_ROUNDS,
     buildToolResultPrompt,
     buildToolRoundMessages,
+    getToolRoundDelayMs,
+    waitBeforeToolResultContinuation,
     type ToolExecutionResult,
 } from "@/service-worker/background/tool-round-prompt";
 
@@ -30,6 +32,31 @@ function okResult(): ToolExecutionResult {
         },
     };
 }
+
+describe("waitBeforeToolResultContinuation", () => {
+    it("chooses an integer delay from 1 to 3 seconds", () => {
+        expect(getToolRoundDelayMs(() => 0)).toBe(1_000);
+        expect(getToolRoundDelayMs(() => 0.5)).toBe(2_000);
+        expect(getToolRoundDelayMs(() => 0.999_999)).toBe(3_000);
+    });
+
+    it("waits for the selected delay", async () => {
+        vi.useFakeTimers();
+        const wait = waitBeforeToolResultContinuation();
+
+        await vi.advanceTimersByTimeAsync(999);
+        let settled = false;
+        void wait.then(() => {
+            settled = true;
+        });
+        await Promise.resolve();
+        expect(settled).toBe(false);
+
+        await vi.advanceTimersByTimeAsync(2_001);
+        await expect(wait).resolves.toBeUndefined();
+        vi.useRealTimers();
+    });
+});
 
 describe("buildToolResultPrompt", () => {
     it("把工具名、参数和执行结果都写进提示词", () => {

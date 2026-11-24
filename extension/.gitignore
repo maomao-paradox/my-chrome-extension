@@ -1,0 +1,10 @@
+# Extension
+node_modules
+yarn.lock
+package-lock.json
+dist
+**/rust-wasm/target
+**/rust-wasm/pkg
+deps.json
+.env*
+!extension/.env.template

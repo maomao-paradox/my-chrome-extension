@@ -128,7 +128,7 @@ npx vitest run test/content-feature-manager.spec.ts
 ### 自定义组件展示页
 
 - 独立组件展示页以四列照片墙浏览 React 组件，卡片高度随预览内容变化并支持纵向滚动
-- 展示基础组件、Jungle-knot、Loading（Flower、Point、Ring Disc）、Text（含 Text Scramble）、Arknights、Special 和 Switch 系列，卡片内可直接体验交互与动画；Signal Glitch Card 每隔数秒短暂闪现锯齿信号波与扫描撕裂，Aladdin 展示快慢双速的鼠标驱动斜切镜像文字，Push Particles 展示受鼠标推动的动态粒子连线，Animated Weather Icons 展示六种天气动画，Menu Button 展示带键盘操作和逐项入场动画的快捷菜单，CSS Doodle Particles 使用本地 css-doodle 引擎展示原始 3D 爱心光点效果，Ring Disc Loading 组合旋转环与圆盘动效，Sliced Text 展示错位裁切标题，Accessible Select 提供键盘可操作的下拉选择，Magnetic Buttons 提供三个随指针移动的彩色图标，Static404 使用响应式路径故障告示布局，Animate403 逐字输出终端错误信息，Radar 展示动态扫描和双模式切换，Interactive Gradient 展示鼠标驱动的多层渐变
+- 展示基础组件、Jungle-knot、Loading（Flower、Point、Ring Disc）、Text（含 Text Scramble）、Arknights、Special 和 Switch 系列，卡片内可直接体验交互与动画；Character Sphere 按原模板生成字符粒子、旋转、渐隐及漂散效果，支持设置颜色和字符数组，并可通过滑块调整球体半径与透视缩放；Signal Glitch Card 每隔数秒短暂闪现锯齿信号波与扫描撕裂，Aladdin 展示快慢双速的鼠标驱动斜切镜像文字，Push Particles 展示受鼠标推动的动态粒子连线，Animated Weather Icons 展示六种天气动画，Menu Button 展示带键盘操作和逐项入场动画的快捷菜单，CSS Doodle Particles 使用本地 css-doodle 引擎展示原始 3D 爱心光点效果，Ring Disc Loading 组合旋转环与圆盘动效，Sliced Text 展示错位裁切标题，Accessible Select 提供键盘可操作的下拉选择，Magnetic Buttons 提供三个随指针移动的彩色图标，Static404 使用响应式路径故障告示布局，Animate403 逐字输出终端错误信息，Radar 展示动态扫描和双模式切换，Interactive Gradient 展示鼠标驱动的多层渐变
 - Special 系列包含单行/多行动画搜索框和 3D 轮播；轮播支持方向键、滚轮及触控切换
 - 点击组件标题可查看组件介绍、源码位置和公开属性；属性详情按名称与描述、编辑控件、属性类型三列排列，输入框与用法模板会同步展示组件墙预览的初始值，编辑后同步为实时值；`Text Scramble` 的 `phrases` 可按每行一条在线编辑；事件回调（`onXXX`）不提供输入框，但会以空值占位保留在用法模板中；时间轴、3D 轮播等宽组件在详情弹窗中使用全宽预览
 - 入口为 `src/pages/components.html`，开发模式下可直接访问 `/pages/components.html`
@@ -136,6 +136,8 @@ npx vitest run test/content-feature-manager.spec.ts
 ### AI 智能助手
 
 - 集成 DeepSeek 对话能力，基于当前页面上下文提供智能建议
+- AI 终端的「后端代理 / 自定义」是全局互斥开关：切换后立即保存，扩展内共用的模型生成链路（聊天、工具续问、主动对话等）都会读取该模式。后端代理先检查 `memory-server` 的 `/health`，再通过 `/api/v1/chat` 流式转发，并使用后端配置的模型 ID；普通聊天图片会以内联 OpenAI-compatible 格式发送。代理模式不使用 DeepSeek 专用 `file_id` 上传，因此主动对话的截图捕获工具暂不启用；后端离线时不会回退到模型直连。自定义模式保留原来的模型提供商、模型 ID、API 地址、密钥和系统 Prompt 配置；旧配置默认使用自定义模式。
+- 支持 Ollama 本地 OpenAI-compatible API：在模型配置中选择 Ollama，API Base URL 默认是 `http://localhost:11434/v1`，模型 ID 填写 `ollama list` 显示的名称（如 `qwen2.5:7b`），无需 API Key。确保 Ollama 服务已启动；如果浏览器报告 CORS 错误，请配置 Ollama 的 `OLLAMA_ORIGINS` 允许扩展来源后重启服务。
 - 支持流式响应，会话持久化
 - 首次发起 DeepSeek 请求且本地没有凭证时，扩展会打开 `chat.deepseek.com` 等待用户登录；登录成功后读取页面令牌及包含 HttpOnly 项的 Cookies，并保存到 `chrome.storage.local` 的 `ai_assistant_config` 中供后续请求使用。
 - DeepSeek 登录初始化最长等待 5 分钟；凭证获取成功后授权标签页会自动关闭，不再回退到扩展内置的默认令牌或 Cookies。
@@ -147,6 +149,7 @@ npx vitest run test/content-feature-manager.spec.ts
 - 探针结果带缓存：健康 30 秒、失败 10 秒，避免后端离线时反复超时；并发调用会复用同一次探针。
 - 后端业务请求发生网络中断或 5xx 时，本次调用立即回退本地，并把探针标记为失败，后续直接走本地。
 - 对话记忆按用户发送消息时的时间记录；普通聊天与后台主动聊天都选取最近 24 小时内最新的 5 个对话片段，按发生顺序注入并保留片段内完整内容。表情包搜索结果不会单独写入记忆。
+- 记忆管理页可切换到「词频球」查看当前角色的记忆词频；使用浏览器中文词语分词、常见虚词过滤及本地词表校正来统计全部记忆条目，再按词频加权字符球中词项的出现概率。
 - 后端配置保存在 `chrome.storage.local`：`memoryBackendBaseUrl`（默认 `http://127.0.0.1:8790`）与可选的 `memoryBackendApiToken`；设置令牌后业务请求会同时携带 `Authorization: Bearer` 与 `X-API-Key`。
 - 设置页首页的 HUD 信号牌跟随探针状态（彩蛋）：后端在线显示 `SIGNAL ACQUIRED`，离线显示 `SIGNAL LOST`，每 30 秒自动刷新。
 - 记忆管理页在后端在线时提供「迁移本地到后端」按钮：把浏览器 `chrome.storage` 中的全部角色记忆（身份/条目/短期摘要）一键发送到后端，支持合并/替换两种模式，不删除本地数据。
@@ -156,7 +159,7 @@ npx vitest run test/content-feature-manager.spec.ts
 
 - 侧边栏“网页工具”页会发现当前网页及 iframe 注册的 WebMCP 工具，工具卡片会标明 frame，支持 JSON 参数手动执行。
 - AI 助手可以按工具 Schema 发起自动函数调用，并将结果带回对话；工具名包含 frame 信息以区分不同 frame 中的同名工具。
-- 自动函数调用支持 DeepSeek 内置网页会话、OpenAI 或 OpenAI-compatible API；DeepSeek 网页会话通过工具协议 Prompt 执行 WebMCP，无需 API Key（DeepSeek 配置中的 API Key 不参与该链路）。Anthropic 和 Google 链路暂不支持此功能。
+- 自动函数调用支持 DeepSeek 内置网页会话、OpenAI、Ollama 或其他 OpenAI-compatible API；DeepSeek 网页会话通过工具协议 Prompt 执行 WebMCP，无需 API Key（DeepSeek 配置中的 API Key 不参与该链路）。Anthropic 和 Google 链路暂不支持此功能。
 - 内置 MCP 工具与文本分开处理：工具在后台执行后，除“设置下次主动消息间隔”和“设置好感度”外，执行结果会交回模型续问；这两个状态工具只更新状态，不触发结果续问。
 - AI 可自动执行网页注册的工具。请仅在信任该网页及其工具时使用。
 
@@ -257,6 +260,7 @@ await chrome.runtime.sendMessage({
 ### Side Panel 图片下载
 
 - “图片下载”通过内容脚本扫描当前网页中的图片和 CSS 背景图，再在侧栏预览、筛选并打包下载；浏览器内部页面等未注入内容脚本的页面会显示扫描失败原因。
+- 可点击缩略图查看大图；按 Base64、反选和关键词筛选后，URL 聚类正则默认全选，取消勾选会将对应图片置灰，并从下载中排除。
 
 ### 真实标签页自动化
 

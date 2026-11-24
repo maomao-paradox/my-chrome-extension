@@ -38,6 +38,7 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState {
         config,
         service: Arc::new(MemoryService::new(SqliteMemoryStore::new(pool))),
+        http_client: reqwest::Client::new(),
     };
     let app = build_router(state);
 

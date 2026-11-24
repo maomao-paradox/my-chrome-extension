@@ -25,6 +25,8 @@ fn test_config() -> AppConfig {
         server_host: "127.0.0.1".into(),
         server_port: 8790,
         database_url: "sqlite::memory:".into(),
+        model_api_url: "http://127.0.0.1:11434/v1/chat/completions".into(),
+        model_id: "qwen2.5:latest".into(),
         api_token: None,
         cors_allowed_origins: None,
         max_request_bytes: 10 * 1024 * 1024,
@@ -45,6 +47,7 @@ async fn test_app_with(config: AppConfig) -> Router {
     build_router(AppState {
         config,
         service: Arc::new(service),
+        http_client: reqwest::Client::new(),
     })
 }
 
@@ -101,6 +104,86 @@ async fn health与readyz返回200() {
     assert_eq!(body, json!({ "status": "ready" }));
 }
 
+#[tokio::test]
+async fn chat代理_保留模型并强制流式响应() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("mock 模型服务监听失败");
+    let upstream_url = format!(
+        "http://{}/v1/chat/completions",
+        listener.local_addr().unwrap()
+    );
+    let upstream = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut request = Vec::new();
+        let mut buffer = [0; 1024];
+        let body_start;
+        loop {
+            let count = socket.read(&mut buffer).await.unwrap();
+            request.extend_from_slice(&buffer[..count]);
+            if let Some(position) = request.windows(4).position(|window| window == b"\r\n\r\n") {
+                body_start = position + 4;
+                break;
+            }
+        }
+        let headers = String::from_utf8_lossy(&request[..body_start]);
+        let content_length = headers
+            .lines()
+            .find_map(|line| {
+                line.to_ascii_lowercase()
+                    .strip_prefix("content-length: ")
+                    .and_then(|value| value.trim().parse::<usize>().ok())
+            })
+            .unwrap();
+        while request.len() < body_start + content_length {
+            let count = socket.read(&mut buffer).await.unwrap();
+            request.extend_from_slice(&buffer[..count]);
+        }
+
+        let body: Value =
+            serde_json::from_slice(&request[body_start..body_start + content_length]).unwrap();
+        assert_eq!(body["model"], "qwen2.5:7b");
+        assert_eq!(body["stream"], true);
+
+        let response_body =
+            "data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\ndata: [DONE]\n\n";
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            response_body.len(),
+            response_body
+        );
+        socket.write_all(response.as_bytes()).await.unwrap();
+    });
+
+    let mut config = test_config();
+    config.model_api_url = upstream_url;
+    let app = test_app_with(config).await;
+    let response = app
+        .oneshot(req(
+            "POST",
+            "/api/v1/chat",
+            Some(json!({
+                "model": "qwen2.5:7b",
+                "messages": [{ "role": "user", "content": "hello" }],
+                "stream": false
+            })),
+        ))
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["content-type"], "text/event-stream");
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let body = String::from_utf8(body.to_vec()).unwrap();
+    assert!(body.contains("data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}"));
+    assert!(body.contains("data: [DONE]"));
+    upstream.await.unwrap();
+}
+
 // ─── 2. 条目全流程 ─── //
 
 #[tokio::test]
@@ -145,9 +228,13 @@ async fn 条目全流程_创建列表更新唤醒删除() {
     assert_eq!(updated["content"], "主人喜欢布偶猫");
 
     // 手动唤醒
-    let (status, recalled) = call(&app, "POST", &format!("/api/v1/entries/{id}/recall"), None).await;
+    let (status, recalled) =
+        call(&app, "POST", &format!("/api/v1/entries/{id}/recall"), None).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(recalled["decayState"].as_str().is_some() || recalled["stability"].is_number(), true);
+    assert_eq!(
+        recalled["decayState"].as_str().is_some() || recalled["stability"].is_number(),
+        true
+    );
 
     // 删除：204；再删 404；列表为空
     let resp = app
@@ -214,7 +301,8 @@ async fn identity_两次PUT版本递增_无身份404() {
 #[tokio::test]
 async fn retrieve_带query命中相关条目() {
     let app = test_app().await;
-    for content in ["主人养了一只叫薇薇的布偶猫", "今天天气很好适合写代码"] {
+    for content in ["主人养了一只叫薇薇的布偶猫", "今天天气很好适合写代码"]
+    {
         let (status, _) = call(
             &app,
             "POST",
@@ -538,11 +626,43 @@ async fn cors_放行chrome扩展源预检() {
         .expect("预检响应缺少 access-control-allow-origin");
     assert_eq!(allow_origin, "chrome-extension://abc");
     assert!(
-        resp.headers()
-            .get("access-control-allow-methods")
-            .is_some(),
+        resp.headers().get("access-control-allow-methods").is_some(),
         "预检响应应包含 access-control-allow-methods"
     );
+}
+
+#[tokio::test]
+async fn cors_放行localhost5433代理请求预检() {
+    let app = test_app().await;
+
+    for origin in ["http://localhost:5433", "http://127.0.0.1:5433"] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("OPTIONS")
+                    .uri("/api/v1/chat")
+                    .header("origin", origin)
+                    .header("access-control-request-method", "POST")
+                    .header(
+                        "access-control-request-headers",
+                        "authorization,content-type",
+                    )
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["access-control-allow-origin"], origin);
+        let allowed_headers = response.headers()["access-control-allow-headers"]
+            .to_str()
+            .unwrap()
+            .to_ascii_lowercase();
+        assert!(allowed_headers.contains("authorization"));
+        assert!(allowed_headers.contains("content-type"));
+    }
 }
 
 // ─── 附加：角色列表与统计 ─── //
@@ -550,10 +670,7 @@ async fn cors_放行chrome扩展源预检() {
 #[tokio::test]
 async fn roles列表chatOnly过滤与stats计数() {
     let app = test_app().await;
-    for (role, content) in [
-        ("miku", "主人喜欢猫"),
-        ("graph_extractor", "提取图谱"),
-    ] {
+    for (role, content) in [("miku", "主人喜欢猫"), ("graph_extractor", "提取图谱")] {
         call(
             &app,
             "POST",

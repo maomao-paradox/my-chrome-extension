@@ -646,13 +646,23 @@ const PanelNavShell: React.FC<PanelNavShellProps> = ({
         typeof aiConfig.apiBaseUrl === "string"
           ? aiConfig.apiBaseUrl.trim()
           : "";
-      const standardProviders = ["openai", "anthropic", "google", "deepseek"];
+      const standardProviders = [
+        "openai",
+        "anthropic",
+        "google",
+        "deepseek",
+        "ollama",
+      ];
       const isCustomProvider =
         aiProvider !== "deepseek" && !standardProviders.includes(aiProvider);
       const aiReady =
         aiProvider === "deepseek"
           ? true
-          : Boolean(aiModel && aiApiKey && (!isCustomProvider || aiApiBaseUrl));
+          : Boolean(
+              aiModel &&
+                (aiProvider === "ollama" || aiApiKey) &&
+                (!isCustomProvider || aiApiBaseUrl),
+            );
       const aiPartial = Boolean(
         rawProvider || customProvider || aiModel || aiApiKey || aiApiBaseUrl,
       );

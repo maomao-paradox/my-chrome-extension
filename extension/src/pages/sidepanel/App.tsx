@@ -180,26 +180,30 @@ const App: React.FC = () => {
   // 组件挂载时的初始化
   useEffect(() => {
     // 1. 从 storage 读取侧边栏打开时指定的目标 tab
-    chrome.storage.local
-      .get([SIDEPANEL_TAB_STORAGE_KEY])
-      .then((result) => {
-        const targetTabId = result[SIDEPANEL_TAB_STORAGE_KEY] as
-          | string
-          | undefined;
-        // 校验目标 tab 是否在 tabs 列表中存在，否则使用默认值
-        const isValidTab =
-          typeof targetTabId === "string" &&
-          tabs.some((tab) => tab.id === targetTabId);
-        if (isValidTab) {
-          setCurrentTab(targetTabId as string);
-          maLogger.log("侧边栏启动，切换到目标 tab:", targetTabId);
-        }
-        // 读完即清，避免下次打开时残留
-        chrome.storage.local.remove(SIDEPANEL_TAB_STORAGE_KEY);
-      })
-      .catch((err) => {
-        maLogger.warn("读取侧边栏目标 tab 失败:", err);
-      });
+    if (!chrome.storage) {
+      setCurrentTab(DEFAULT_TAB_ID);
+    } else {
+      chrome.storage.local
+        .get([SIDEPANEL_TAB_STORAGE_KEY])
+        .then((result) => {
+          const targetTabId = result[SIDEPANEL_TAB_STORAGE_KEY] as
+            | string
+            | undefined;
+          // 校验目标 tab 是否在 tabs 列表中存在，否则使用默认值
+          const isValidTab =
+            typeof targetTabId === "string" &&
+            tabs.some((tab) => tab.id === targetTabId);
+          if (isValidTab) {
+            setCurrentTab(targetTabId as string);
+            maLogger.log("侧边栏启动，切换到目标 tab:", targetTabId);
+          }
+          // 读完即清，避免下次打开时残留
+          chrome.storage.local.remove(SIDEPANEL_TAB_STORAGE_KEY);
+        })
+        .catch((err) => {
+          maLogger.warn("读取侧边栏目标 tab 失败:", err);
+        });
+    }
 
     // 2. 更新时间显示
     timeUpdateIntervalRef.current = window.setInterval(() => {

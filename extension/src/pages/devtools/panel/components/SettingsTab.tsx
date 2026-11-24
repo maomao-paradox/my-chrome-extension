@@ -10,6 +10,7 @@ import type {
   ProviderSelectValue,
 } from '../types';
 import { PROVIDER_OPTIONS } from '../types';
+import { DEFAULT_OLLAMA_API_BASE_URL } from '@/service-worker/chrome-api/ai-config';
 
 interface SettingsTabProps {
   settingsForm: AIModelSettingsForm;
@@ -47,10 +48,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   onDeletePreset,
 }) => {
   const handleProviderChange = (value: ProviderSelectValue): void => {
-    setSettingsForm((prev) => ({ ...prev, providerSelect: value }));
-    if (value === 'default') {
-      setSettingsForm((prev) => ({ ...prev, modelId: 'deepseek-chat' }));
-    }
+    setSettingsForm((prev) => ({
+      ...prev,
+      providerSelect: value,
+      ...(value === 'default' ? { modelId: 'deepseek-chat' } : {}),
+      ...(value === 'ollama'
+        ? { apiBaseUrl: DEFAULT_OLLAMA_API_BASE_URL, apiKey: '' }
+        : {}),
+    }));
   };
 
   return (
@@ -129,6 +134,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               内置模式会直接走扩展默认的 DeepSeek 链路，固定使用 `deepseek-chat`，无需填写 API 信息。
             </div>
           )}
+          {settingsForm.providerSelect === 'ollama' && (
+            <div className="form-hint">
+              Ollama 使用本地 OpenAI 兼容 API，无需 API 密钥。模型 ID 请填写已通过 `ollama list` 安装的模型名称。
+            </div>
+          )}
         </div>
 
         <div className="form-group">
@@ -140,7 +150,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               setSettingsForm((prev) => ({ ...prev, modelId: e.target.value }))
             }
             disabled={isBuiltInProviderSelected}
-            placeholder="输入模型ID，例如：gpt-4, claude-3-opus-20240229, gemini-pro"
+            placeholder={
+              settingsForm.providerSelect === 'ollama'
+                ? '输入本地模型名称，例如：qwen2.5:7b'
+                : '输入模型ID，例如：gpt-4, claude-3-opus-20240229, gemini-pro'
+            }
           />
         </div>
 
@@ -152,8 +166,14 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
             onChange={(e) =>
               setSettingsForm((prev) => ({ ...prev, apiBaseUrl: e.target.value }))
             }
-            disabled={isBuiltInProviderSelected}
-            placeholder="输入API基础URL，例如：https://api.openai.com/v1"
+            disabled={
+              isBuiltInProviderSelected || settingsForm.providerSelect === 'ollama'
+            }
+            placeholder={
+              settingsForm.providerSelect === 'ollama'
+                ? DEFAULT_OLLAMA_API_BASE_URL
+                : '输入API基础URL，例如：https://api.openai.com/v1'
+            }
           />
         </div>
 
@@ -166,7 +186,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               setSettingsForm((prev) => ({ ...prev, apiKey: e.target.value }))
             }
             disabled={isBuiltInProviderSelected}
-            placeholder="输入API密钥"
+            placeholder={
+              settingsForm.providerSelect === 'ollama'
+                ? 'Ollama 本地服务无需 API 密钥'
+                : '输入API密钥'
+            }
           />
         </div>
 

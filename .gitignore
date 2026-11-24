@@ -7,31 +7,8 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-package.json
-yarn.lock
-package-lock.json
-
-# Extension
-extension/node_modules
-extension/dist
-extension/src/plugins/live2d-widget
-extension/src/auto-imports.d.ts
-extension/src/components.d.ts
-extension/rust-wasm/target
-extension/rust-wasm/pkg
-extension/src/pages/study*
-extension/src/deps.json
-extension/.env*
-!extension/.env.template
-
-# Backend
-memory-server/target
-memory-server/src/study*
-
 # Editor directories and files
 .vscode/*
-!.vscode/extensions.json
 .idea
 .DS_Store
 *.suo
@@ -42,8 +19,9 @@ memory-server/src/study*
 .trae
 .codex
 
-test-*
-!test/*
-
 *.svs
 *.zip
+
+# Study files
+**/study*
+**/demo*

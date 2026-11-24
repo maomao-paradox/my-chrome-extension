@@ -22,6 +22,14 @@ import {
 } from "./openai-request";
 import { stripToolCallMarkup } from "./tool-call-markup";
 import { parseDeepSeekToolCalls, type DeepSeekWebTool } from "./deepseek-core";
+import {
+  DEFAULT_OLLAMA_API_BASE_URL,
+  loadAIConfig,
+} from "../chrome-api/ai-config";
+import {
+  getMemoryBackendClient,
+  resolveMemoryBackendConfig,
+} from "@/services/memory";
 
 /** 供连续回复 / 主动消息等无 tools 链路复用：去掉模型模仿输出的工具标记 */
 export { stripToolCallMarkup };
@@ -280,12 +288,38 @@ export async function completeChatFlow(
   /** 可选：已上传文件的 file_id 列表，用于在对话中引用图片 */
   fileIds?: string[],
 ): Promise<unknown> {
-  const standardProviders = ["openai", "anthropic", "google", "deepseek"];
+  const standardProviders = ["openai", "anthropic", "google", "deepseek", "ollama"];
   const effectiveProvider = provider || "deepseek";
+  const aiConfig = await loadAIConfig();
+
+  if (aiConfig.connectionMode === "backend") {
+    if (fileIds?.length) {
+      throw new Error(
+        "当前后端代理不支持 DeepSeek 专用 file_id；请重新发送图片，或切换到自定义模式。",
+      );
+    }
+
+    if (!(await getMemoryBackendClient().isAvailable())) {
+      throw new Error("后端代理不可用，请检查 memory-server 的 /health 状态。");
+    }
+
+    const backend = await resolveMemoryBackendConfig();
+    return await callGenericAIAPI(
+      prompt,
+      "custom",
+      undefined,
+      undefined,
+      backend.baseUrl,
+      callbacks,
+      systemPrompt ?? aiConfig.systemPrompt,
+      options,
+      backend,
+    );
+  }
 
   if (options?.tools?.length && ["anthropic", "google"].includes(effectiveProvider)) {
     throw new Error(
-      `当前 ${effectiveProvider} 链路暂不支持 WebMCP 工具调用。请在 AI 设置中选择 DeepSeek、OpenAI 或兼容 API。`,
+      `当前 ${effectiveProvider} 链路暂不支持 WebMCP 工具调用。请在 AI 设置中选择 DeepSeek、OpenAI、Ollama 或兼容 API。`,
     );
   }
   if (standardProviders.includes(effectiveProvider)) {
@@ -293,6 +327,7 @@ export async function completeChatFlow(
       case "openai":
       case "anthropic":
       case "google":
+      case "ollama":
         return await callGenericAIAPI(
           prompt,
           effectiveProvider,
@@ -353,15 +388,17 @@ async function callGenericAIAPI(
   callbacks?: DeepSeekStreamCallbacks,
   systemPrompt?: string,
   options?: OpenAICompatibleRequestOptions,
+  backendProxy?: { baseUrl: string; token?: string },
 ): Promise<null> {
   try {
-    if (!model) {
+    if (!model && !backendProxy) {
       throw new Error(`Model ID is required for ${provider}`);
     }
+    const requestModel = model ?? "";
 
     const normalizedSystemPrompt = normalizeSystemPrompt(systemPrompt);
 
-    const requiresApiKey = provider !== "custom";
+    const requiresApiKey = provider !== "custom" && provider !== "ollama";
     if (requiresApiKey && !apiKey) {
       throw new Error(`API key is required for ${provider}`);
     }
@@ -381,6 +418,9 @@ async function callGenericAIAPI(
         case "google":
           baseUrl = "https://generativelanguage.googleapis.com/v1beta";
           break;
+        case "ollama":
+          baseUrl = DEFAULT_OLLAMA_API_BASE_URL;
+          break;
         default:
           throw new Error("API base URL is required for custom providers");
       }
@@ -391,6 +431,10 @@ async function callGenericAIAPI(
     const headers = new Headers();
     headers.append("Content-Type", "application/json");
     headers.append("Accept", "text/event-stream, application/json");
+    if (backendProxy?.token) {
+      headers.append("Authorization", `Bearer ${backendProxy.token}`);
+      headers.append("X-API-Key", backendProxy.token);
+    }
 
     switch (provider) {
       case "deepseek":
@@ -398,7 +442,16 @@ async function callGenericAIAPI(
         endpoint = OPENAI_COMPATIBLE_ENDPOINT;
         headers.append("Authorization", `Bearer ${apiKey}`);
         requestBody = buildOpenAICompatibleRequestBody(
-          model,
+          requestModel,
+          prompt,
+          normalizedSystemPrompt,
+          options,
+        );
+        break;
+      case "ollama":
+        endpoint = OPENAI_COMPATIBLE_ENDPOINT;
+        requestBody = buildOpenAICompatibleRequestBody(
+          requestModel,
           prompt,
           normalizedSystemPrompt,
           options,
@@ -417,7 +470,7 @@ async function callGenericAIAPI(
         };
         break;
       case "google":
-        endpoint = `/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
+        endpoint = `/models/${requestModel}:streamGenerateContent?alt=sse&key=${apiKey}`;
         requestBody = {
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           systemInstruction: normalizedSystemPrompt
@@ -432,7 +485,7 @@ async function callGenericAIAPI(
           headers.append("Authorization", `Bearer ${apiKey}`);
         }
         requestBody = buildOpenAICompatibleRequestBody(
-          model,
+          requestModel,
           prompt,
           normalizedSystemPrompt,
           options,
@@ -440,10 +493,20 @@ async function callGenericAIAPI(
         break;
     }
 
-    const response = await fetch(buildRequestUrl(baseUrl, endpoint, provider), {
+    const requestUrl = backendProxy
+      ? `${backendProxy.baseUrl}/api/v1/chat`
+      : buildRequestUrl(baseUrl, endpoint, provider);
+    const body = { ...requestBody };
+    if (backendProxy) {
+      delete body.model;
+    }
+
+    const response = await fetch(requestUrl, {
+      // The backend owns the upstream model ID; omitting it lets /api/v1/chat
+      // apply its configured MODEL_ID instead of a stale extension setting.
       method: "POST",
       headers,
-      body: JSON.stringify(requestBody),
+      body: JSON.stringify(body),
       redirect: "follow",
     });
 

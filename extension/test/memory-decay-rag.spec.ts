@@ -24,6 +24,10 @@ import {
     reactivateEntry,
 } from "@/services/memory/decay";
 import { Bm25Index, tokenize } from "@/services/memory/rag-retriever";
+import {
+    getMemoryWordFrequencies,
+    tokenizeMemoryText,
+} from "@/pages/options/views/memory/word-frequency";
 import type { MemoryEntry, MemoryImportance } from "@/services/memory/types";
 
 const TEST_ROLE = "decay_rag_role";
@@ -210,6 +214,50 @@ describe("rag-retriever —— BM25 + 中文 bigram", () => {
         index.build([makeEntry({ content: "任意内容" })]);
 
         expect(index.search("   ")).toHaveLength(0);
+    });
+});
+
+describe("memory word frequency —— 中文词频", () => {
+    it("使用词语分词并结合记忆词表修正专有词", () => {
+        expect(tokenizeMemoryText("主人一直在等薇薇，薇薇喜欢初音和音乐。")).toEqual([
+            "主人",
+            "一直",
+            "薇薇",
+            "薇薇",
+            "喜欢",
+            "初音",
+            "音乐",
+        ]);
+    });
+
+    it("过滤常见虚词并保留英文词语", () => {
+        expect(
+            tokenizeMemoryText(
+                "我很喜欢用 TypeScript 编写 Chrome 扩展，也喜欢聊天。",
+            ),
+        ).toEqual([
+            "喜欢",
+            "typescript",
+            "编写",
+            "chrome",
+            "扩展",
+            "喜欢",
+            "聊天",
+        ]);
+    });
+
+    it("按记忆文本统计词频并从高到低排序", () => {
+        const frequencies = getMemoryWordFrequencies([
+            "主人喜欢初音，主人喜欢音乐。",
+            "主人喜欢写代码。",
+        ]);
+        expect(frequencies.slice(0, 2)).toEqual([
+            { word: "喜欢", count: 3 },
+            { word: "主人", count: 3 },
+        ]);
+        expect(frequencies.slice(2).map(({ count }) => count)).toEqual([
+            1, 1, 1,
+        ]);
     });
 });
 

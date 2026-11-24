@@ -276,7 +276,7 @@ const getCurrentFormConfig = (
     return null;
   }
 
-  if (!apiKey) {
+  if (!apiKey && providerSelect !== "ollama") {
     if (notify) {
       alert("当前提供商需要填写 API 密钥");
     }

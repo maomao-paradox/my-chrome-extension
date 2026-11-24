@@ -29,8 +29,11 @@ import JungleKnotButton, {
   JungleKnotButtonStyle,
 } from "@/components/Jungle-knot/Button";
 import { flushSync } from "react-dom";
+import BookLoading from "@/components/loading/book";
+import BookLoadingStyle from "@/components/loading/book/index.scss?inline";
+import { AxiosError } from "axios";
 
-function addLoadingMask(el: HTMLElement, loadingText: string = "填写中...") {
+function addLoadingMask(el: HTMLElement, loadingText: string = "加载中...") {
   if (!el) {
     console.warn(`[addLoadingMask] 未找到元素`);
     return 0;
@@ -40,7 +43,7 @@ function addLoadingMask(el: HTMLElement, loadingText: string = "填写中...") {
   if (!document.getElementById(styleId)) {
     const styleSheet = document.createElement("style");
     styleSheet.id = styleId;
-    styleSheet.textContent = lmaskStyles;
+    styleSheet.textContent = lmaskStyles + BookLoadingStyle;
     document.head.appendChild(styleSheet);
   }
 
@@ -73,7 +76,12 @@ function addLoadingMask(el: HTMLElement, loadingText: string = "填写中...") {
 
   // 创建 spinner
   const spinner = document.createElement("div");
-  spinner.className = "lmask-spinner";
+  const root = createRoot(spinner);
+  flushSync(() => {
+    root.render(<BookLoading />);
+  });
+
+  // spinner.className = "lmask-spinner";
 
   // 创建文字
   const textEl = document.createElement("div");
@@ -325,20 +333,20 @@ export default (ctx: AppContext, config = {}) => {
         // );
         // maLogger.log("表体行数:", bodyRows.length);
 
-        addLoadingMask(tableEl);
+        addLoadingMask(tableEl, "正在翻阅资料，请稍候...");
         // 调用AI生成JSON数据
         const result = await requestAI(
           `Please generate a valid JSON string based on the table header \`${headerTitle.map((item) => item.textContent)}\` and ${bodyRows.length} rows of the table body. The JSON output structure is as follows: [{"key1": "Hello", "key2": "2026-04-21", "..."}, {...}, {...} ...], and the language is Chinese`,
           {
             systemPrompt:
               "You are a data processing assistant. Please output only valid JSON strings and do not include any other text or explanations.",
-            timeoutMs: 30000,
+            timeoutMs: 120_000, // 超时2分钟
             role: "table_data_generator",
           },
         );
 
         if (!result.success) {
-          console.error("AI请求失败:", result.error);
+          throw new AxiosError(result.error);
         }
 
         const jsonData = JSON.parse(result.content);

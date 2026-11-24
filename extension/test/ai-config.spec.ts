@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_DEEPSEEK_AUTH_TOKEN,
-  DEFAULT_DEEPSEEK_COOKIES,
   normalizeAIConfig,
   saveAIConfig
-} from '@/chrome-api/ai-config';
+} from '@/service-worker/chrome-api/ai-config';
 
-describe('normalizeAIConfig DeepSeek request settings', () => {
-  it('adds built-in credentials to existing configurations', () => {
+describe('AI model configuration', () => {
+  it('normalizes missing credentials to empty values', () => {
     const config = normalizeAIConfig({ provider: 'deepseek', modelId: 'deepseek-chat' });
 
-    expect(config.deepseekAuthToken).toBe(DEFAULT_DEEPSEEK_AUTH_TOKEN);
-    expect(config.deepseekCookies).toBe(DEFAULT_DEEPSEEK_COOKIES);
+    expect(config.deepseekAuthToken).toBe('');
+    expect(config.deepseekCookies).toBe('');
   });
 
   it('preserves manually configured credentials', () => {
@@ -22,6 +20,12 @@ describe('normalizeAIConfig DeepSeek request settings', () => {
 
     expect(config.deepseekAuthToken).toBe('Bearer custom-token');
     expect(config.deepseekCookies).toBe('session=custom-cookie');
+  });
+
+  it('defaults older configurations to custom mode and preserves backend mode', () => {
+    expect(normalizeAIConfig({ provider: 'openai' }).connectionMode).toBe('custom');
+    expect(normalizeAIConfig({ connectionMode: 'backend' }).connectionMode).toBe('backend');
+    expect(normalizeAIConfig({ connectionMode: 'unknown' }).connectionMode).toBe('custom');
   });
 
   it('keeps DeepSeek credentials when older settings screens save other fields', async () => {
@@ -37,5 +41,24 @@ describe('normalizeAIConfig DeepSeek request settings', () => {
 
     expect(config.deepseekAuthToken).toBe('Bearer custom-token');
     expect(config.deepseekCookies).toBe('session=custom-cookie');
+  });
+
+  it('preserves the global connection mode when older settings screens save other fields', async () => {
+    await chrome.storage.local.set({
+      ai_assistant_config: {
+        connectionMode: 'backend',
+        provider: 'openai',
+        modelId: 'existing-model',
+        apiKey: 'existing-key'
+      }
+    });
+
+    const config = await saveAIConfig({ apiBaseUrl: 'https://proxy.example/v1' });
+
+    expect(config.connectionMode).toBe('backend');
+    expect(config.provider).toBe('openai');
+    expect(config.modelId).toBe('existing-model');
+    expect(config.apiKey).toBe('existing-key');
+    expect(config.apiBaseUrl).toBe('https://proxy.example/v1');
   });
 });

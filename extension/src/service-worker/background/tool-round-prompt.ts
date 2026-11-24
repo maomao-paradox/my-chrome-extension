@@ -18,6 +18,23 @@ import type { ChatHistoryMessage } from "@/types/web-mcp";
 /** 工具调用轮硬上限 —— 和连续回复一样，避免模型无限自调用 */
 export const MAX_TOOL_ROUNDS = 3;
 
+const MIN_TOOL_ROUND_DELAY_MS = 1_000;
+const MAX_TOOL_ROUND_DELAY_MS = 3_000;
+
+export function getToolRoundDelayMs(random = Math.random): number {
+    return (
+        Math.floor(
+            random() * (MAX_TOOL_ROUND_DELAY_MS - MIN_TOOL_ROUND_DELAY_MS + 1),
+        ) + MIN_TOOL_ROUND_DELAY_MS
+    );
+}
+
+export function waitBeforeToolResultContinuation(): Promise<void> {
+    return new Promise((resolve) => {
+        setTimeout(resolve, getToolRoundDelayMs());
+    });
+}
+
 /** 一次工具执行的结果（回填给模型用） */
 export interface ToolExecutionResult {
     /** 工具名 */

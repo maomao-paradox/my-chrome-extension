@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   buildContext: vi.fn(),
   completeChatFlow: vi.fn(),
   executeLocalMcpTool: vi.fn(),
+  waitBeforeToolResultContinuation: vi.fn(),
 }));
 
 vi.mock("@/services/memory", () => ({
@@ -30,6 +31,16 @@ vi.mock("@/service-worker/background/mcp-tools", () => ({
   shouldReturnToolResultToModel: (name: string) =>
     name !== "set_affection" && name !== "set_next_proactive_interval",
 }));
+vi.mock("@/service-worker/background/tool-round-prompt", async (importOriginal) => {
+  const original =
+    await importOriginal<
+      typeof import("@/service-worker/background/tool-round-prompt")
+    >();
+  return {
+    ...original,
+    waitBeforeToolResultContinuation: mocks.waitBeforeToolResultContinuation,
+  };
+});
 
 import { StreamManager } from "@/service-worker/background/stream-manager";
 
@@ -91,6 +102,7 @@ beforeEach(() => {
       result: { ok: true, ...args },
     }),
   );
+  mocks.waitBeforeToolResultContinuation.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -119,6 +131,7 @@ describe("StreamManager 工具续轮", () => {
 
     expect(mocks.executeLocalMcpTool).toHaveBeenCalledTimes(2);
     expect(mocks.completeChatFlow).toHaveBeenCalledTimes(1);
+    expect(mocks.waitBeforeToolResultContinuation).not.toHaveBeenCalled();
     expect(port.postMessage).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: "AI_CONVERSATION_CONTINUING" }),
     );
@@ -157,6 +170,7 @@ describe("StreamManager 工具续轮", () => {
     await waitForComplete(port);
 
     expect(mocks.completeChatFlow).toHaveBeenCalledTimes(2);
+    expect(mocks.waitBeforeToolResultContinuation).toHaveBeenCalledOnce();
     const continuationPrompt = mocks.completeChatFlow.mock.calls[1][0] as string;
     expect(continuationPrompt).toContain("[TOOL RESULTS]");
     expect(continuationPrompt).toContain("get_meme");

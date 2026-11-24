@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
     loadAIConfig: vi.fn(),
     completeChatFlow: vi.fn(),
     executeLocalMcpTool: vi.fn(),
+    waitBeforeToolResultContinuation: vi.fn(),
     alarmsCreate: vi.fn(),
     alarmsGet: vi.fn(),
     alarmListeners: [] as Array<(alarm: { name: string }) => void>,
@@ -91,6 +92,17 @@ vi.mock("@/service-worker/background/mcp-tools", () => ({
     shouldReturnToolResultToModel: (name: string) =>
         name !== "set_affection" && name !== "set_next_proactive_interval",
 }));
+vi.mock("@/service-worker/background/tool-round-prompt", async (importOriginal) => {
+    const original =
+        await importOriginal<
+            typeof import("@/service-worker/background/tool-round-prompt")
+        >();
+    return {
+        ...original,
+        waitBeforeToolResultContinuation:
+            mocks.waitBeforeToolResultContinuation,
+    };
+});
 
 /** 每次重新加载被测模块，重置模块级状态（监听注册标记等） */
 async function loadModule() {
@@ -155,6 +167,7 @@ beforeEach(() => {
             result: { ok: true },
         }),
     );
+    mocks.waitBeforeToolResultContinuation.mockReset().mockResolvedValue(undefined);
 
     // 默认 AI 正常返回：流式推一段文本后完成
     mocks.completeChatFlow.mockReset().mockImplementation(
@@ -355,6 +368,7 @@ describe("proactive-chat（background 调度层）", () => {
 
         expect(mocks.executeLocalMcpTool).toHaveBeenCalledTimes(3);
         expect(mocks.completeChatFlow).toHaveBeenCalledTimes(2);
+        expect(mocks.waitBeforeToolResultContinuation).toHaveBeenCalledOnce();
         const toolResultPrompt = mocks.completeChatFlow.mock.calls[1][0] as string;
         expect(toolResultPrompt).toContain("[TOOL RESULTS]");
         expect(toolResultPrompt).toContain("get_meme");
@@ -409,6 +423,7 @@ describe("proactive-chat（background 调度层）", () => {
 
         expect(mocks.executeLocalMcpTool).toHaveBeenCalledTimes(2);
         expect(mocks.completeChatFlow).toHaveBeenCalledTimes(1);
+        expect(mocks.waitBeforeToolResultContinuation).not.toHaveBeenCalled();
     });
 
     it("角色列表只有功能角色时，也绝不会写入 textarea_ai_autofill", async () => {

@@ -23,6 +23,7 @@
 
 import { completeChatFlow } from "../deepseek";
 import type { ChatHistoryMessage } from "@/types/web-mcp";
+import type { AIConnectionMode } from "../chrome-api/ai-config";
 import { getMemoryService, isFunctionalRole } from "@/services/memory";
 import {
     LOCAL_MCP_TOOLS,
@@ -34,6 +35,7 @@ import {
     MAX_TOOL_ROUNDS,
     buildToolResultPrompt,
     buildToolRoundMessages,
+    waitBeforeToolResultContinuation,
     type ToolExecutionResult,
 } from "./tool-round-prompt";
 import type { ProactiveMood } from "./proactive-mood";
@@ -60,6 +62,9 @@ interface StreamOptions {
     enableLocalMcpTools?: boolean;
     /** 用户上传的图片已上传成 file_id 列表 —— 让 AI "看到"用户的图 */
     fileIds?: string[];
+    /** 后端代理模式使用 OpenAI-compatible 的内联图片格式 */
+    imageDataUrls?: string[];
+    connectionMode?: AIConnectionMode;
 }
 
 interface StreamConnection {
@@ -135,7 +140,9 @@ export class StreamManager {
         options?: StreamOptions,
     ) {
         const supportsTools =
-            !provider || ["deepseek", "openai", "custom"].includes(provider);
+            options?.connectionMode === "backend" ||
+            !provider ||
+            ["deepseek", "openai", "ollama", "custom"].includes(provider);
         if (!supportsTools || !options?.enableLocalMcpTools) return options;
 
         return {
@@ -412,6 +419,7 @@ export class StreamManager {
                             break;
                         }
 
+                        await waitBeforeToolResultContinuation();
                         toolRounds += 1;
                         roundPrompt = buildToolResultPrompt(toolResultsForModel);
                         roundOptions = {

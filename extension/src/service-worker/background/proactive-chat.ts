@@ -43,6 +43,7 @@ import {
 import {
   MAX_TOOL_ROUNDS,
   buildToolResultPrompt,
+  waitBeforeToolResultContinuation,
   type ToolExecutionResult,
 } from "./tool-round-prompt";
 import {
@@ -414,6 +415,7 @@ function hasUsableAIConfig(
   config: AIConfig | null | undefined,
 ): config is AIConfig {
   if (!config) return false;
+  if (config.connectionMode === "backend") return true;
 
   const hasApiKey = Boolean(config.apiKey?.trim());
   const hasDeepSeekCredentials = Boolean(
@@ -566,7 +568,16 @@ async function generateMessage(
         config.apiKey,
         config.apiBaseUrl,
         systemPrompt,
-        { tools: toolRounds < MAX_TOOL_ROUNDS ? LOCAL_MCP_TOOLS : [] },
+        {
+          tools:
+            toolRounds < MAX_TOOL_ROUNDS
+              ? config.connectionMode === "backend"
+                ? LOCAL_MCP_TOOLS.filter(
+                    (tool) => tool.function.name !== CAPTURE_SCREEN,
+                  )
+                : LOCAL_MCP_TOOLS
+              : [],
+        },
         fileIds,
       )
         .then(() => finish())
@@ -635,6 +646,7 @@ async function generateMessage(
     );
     if (resultsForModel.length === 0) break;
 
+    await waitBeforeToolResultContinuation();
     toolRounds += 1;
     roundPrompt = [
       buildToolResultPrompt(resultsForModel),

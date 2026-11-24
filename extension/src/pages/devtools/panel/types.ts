@@ -15,10 +15,10 @@ export type NotificationType = 'success' | 'error' | 'info';
 export type ExecutionMode = 'auto' | 'preview' | 'manual';
 
 /** 标准提供商 */
-export type StandardProvider = 'openai' | 'anthropic' | 'google' | 'deepseek';
+export type StandardProvider = 'openai' | 'anthropic' | 'google' | 'deepseek' | 'ollama';
 
 /** 提供商选择值 */
-export type ProviderSelectValue = 'openai' | 'anthropic' | 'google' | 'default' | 'custom';
+export type ProviderSelectValue = 'openai' | 'anthropic' | 'google' | 'ollama' | 'default' | 'custom';
 
 /** 聊天历史项 */
 export interface ChatHistoryItem {
@@ -89,6 +89,7 @@ export const PROVIDER_OPTIONS: Array<{ value: ProviderSelectValue; label: string
   { value: 'openai', label: 'OpenAI' },
   { value: 'anthropic', label: 'Anthropic' },
   { value: 'google', label: 'Google' },
+  { value: 'ollama', label: 'Ollama（本地 OpenAI 兼容）' },
   { value: 'default', label: '内置（默认 DeepSeek）' },
   { value: 'custom', label: '自定义' },
 ];
@@ -123,4 +124,4 @@ export const STORAGE_KEYS = {
 export const DEFAULT_BUILTIN_MODEL_ID = 'deepseek-chat';
 
 /** 标准提供商列表 */
-export const STANDARD_PROVIDERS: StandardProvider[] = ['openai', 'anthropic', 'google'];
+export const STANDARD_PROVIDERS: StandardProvider[] = ['openai', 'anthropic', 'google', 'ollama'];

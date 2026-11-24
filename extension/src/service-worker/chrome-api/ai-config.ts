@@ -9,6 +9,7 @@
 
 export const AI_ASSISTANT_CONFIG_KEY = 'ai_assistant_config';
 export const DEFAULT_AI_MODEL_ID = 'deepseek-chat';
+export const DEFAULT_OLLAMA_API_BASE_URL = 'http://localhost:11434/v1';
 
 export type DeepSeekCredentialStatus =
   | 'uninitialized'
@@ -18,8 +19,10 @@ export type DeepSeekCredentialStatus =
   | 'error';
 
 export type DeepSeekCredentialSource = 'captured' | 'manual';
+export type AIConnectionMode = 'backend' | 'custom';
 
 export interface AIModelConfig {
+  connectionMode: AIConnectionMode;
   provider: string;
   customProvider: string;
   modelId: string;
@@ -35,6 +38,7 @@ export interface AIModelConfig {
 }
 
 export const createDefaultAIConfig = (): AIModelConfig => ({
+  connectionMode: 'custom',
   provider: 'deepseek',
   customProvider: '',
   modelId: DEFAULT_AI_MODEL_ID,
@@ -117,6 +121,7 @@ export const normalizeAIConfig = (input: unknown): AIModelConfig => {
       : 'uninitialized';
 
   return {
+    connectionMode: record.connectionMode === 'backend' ? 'backend' : 'custom',
     provider: provider === 'custom' && customProvider
       ? customProvider
       : provider || customProvider || defaults.provider,
@@ -205,7 +210,11 @@ export const saveAIConfig = async (config: unknown): Promise<AIModelConfig> => {
     : {};
   const current = await loadAIConfig();
   const merged: Record<string, unknown> = {
+    ...current,
     ...record,
+    connectionMode: hasOwn(record, 'connectionMode')
+      ? record.connectionMode
+      : current.connectionMode,
     deepseekAuthToken: hasOwn(record, 'deepseekAuthToken')
       ? record.deepseekAuthToken
       : current.deepseekAuthToken,

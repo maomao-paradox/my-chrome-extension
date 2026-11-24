@@ -30,6 +30,9 @@ pub enum AppError {
     /// 内部错误（500）
     #[error("{0}")]
     Internal(String),
+    /// 上游模型服务错误（502）
+    #[error("{0}")]
+    BadGateway(String),
 }
 
 impl AppError {
@@ -41,6 +44,7 @@ impl AppError {
             Self::NotFound(_) => "not_found",
             Self::PayloadTooLarge(_) => "payload_too_large",
             Self::Internal(_) => "internal",
+            Self::BadGateway(_) => "upstream_error",
         }
     }
 
@@ -52,6 +56,7 @@ impl AppError {
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::BadGateway(_) => StatusCode::BAD_GATEWAY,
         }
     }
 }
@@ -94,11 +99,36 @@ mod tests {
     #[test]
     fn code与status映射() {
         let cases = [
-            (AppError::BadRequest("参数缺失".into()), "bad_request", StatusCode::BAD_REQUEST),
-            (AppError::Unauthorized("令牌无效".into()), "unauthorized", StatusCode::UNAUTHORIZED),
-            (AppError::NotFound("角色不存在".into()), "not_found", StatusCode::NOT_FOUND),
-            (AppError::PayloadTooLarge("超出 10MB".into()), "payload_too_large", StatusCode::PAYLOAD_TOO_LARGE),
-            (AppError::Internal("数据库异常".into()), "internal", StatusCode::INTERNAL_SERVER_ERROR),
+            (
+                AppError::BadRequest("参数缺失".into()),
+                "bad_request",
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                AppError::Unauthorized("令牌无效".into()),
+                "unauthorized",
+                StatusCode::UNAUTHORIZED,
+            ),
+            (
+                AppError::NotFound("角色不存在".into()),
+                "not_found",
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                AppError::PayloadTooLarge("超出 10MB".into()),
+                "payload_too_large",
+                StatusCode::PAYLOAD_TOO_LARGE,
+            ),
+            (
+                AppError::Internal("数据库异常".into()),
+                "internal",
+                StatusCode::INTERNAL_SERVER_ERROR,
+            ),
+            (
+                AppError::BadGateway("模型服务不可用".into()),
+                "upstream_error",
+                StatusCode::BAD_GATEWAY,
+            ),
         ];
         for (err, expect_code, expect_status) in cases {
             assert_eq!(err.code(), expect_code);
@@ -130,8 +160,8 @@ mod tests {
     /// 校验外部错误转换：sqlx → Internal，serde_json → BadRequest
     #[test]
     fn from转换() {
-        let serde_err = serde_json::from_str::<serde_json::Value>("{非法 json")
-            .expect_err("应当解析失败");
+        let serde_err =
+            serde_json::from_str::<serde_json::Value>("{非法 json").expect_err("应当解析失败");
         let app_err = AppError::from(serde_err);
         assert_eq!(app_err.code(), "bad_request");
 

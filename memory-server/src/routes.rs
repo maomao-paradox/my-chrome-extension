@@ -7,16 +7,20 @@
 //! - 鉴权为可选项：`config.api_token` 设置后，仅 `/api/*` 受保护，`/health`、`/readyz` 放行。
 
 use std::collections::HashMap;
+use std::io;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::{
+    body::Bytes,
     extract::{DefaultBodyLimit, FromRequest, Path, Query, Request, State},
     http::{header, HeaderValue, Method, StatusCode},
     middleware::{self, Next},
-    response::{IntoResponse, Response},
+    response::{sse::Event, sse::Sse, IntoResponse, Response},
     routing::{delete, get, patch, post, put},
     Json, Router,
 };
+use futures_util::{stream, Stream, StreamExt};
 use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::{json, Value};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
@@ -38,6 +42,7 @@ const MAX_RETRIEVE_LIMIT: usize = 100;
 pub struct AppState {
     pub config: AppConfig,
     pub service: Arc<MemoryService>,
+    pub http_client: reqwest::Client,
 }
 
 /// 自定义 JSON 请求体提取器：将解析失败统一映射为应用错误形状
@@ -94,6 +99,7 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/api/v1/export", get(export_memories))
         .route("/api/v1/import", post(import_memories))
+        .route("/api/v1/chat", post(proxy_chat))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth_middleware,
@@ -111,9 +117,144 @@ pub fn build_router(state: AppState) -> Router {
         .with_state(state)
 }
 
+/// POST /api/v1/chat —— 将 OpenAI-compatible 流式对话请求转发到配置的模型服务。
+async fn proxy_chat(
+    State(state): State<AppState>,
+    JsonBody(mut body): JsonBody<Value>,
+) -> AppResult<Sse<impl Stream<Item = Result<Event, io::Error>> + Send>> {
+    let request = body
+        .as_object_mut()
+        .ok_or_else(|| AppError::BadRequest("请求体必须是 JSON 对象".into()))?;
+    request
+        .entry("model")
+        .or_insert_with(|| Value::String(state.config.model_id.clone()));
+    request.insert("stream".into(), Value::Bool(true));
+
+    let response = state
+        .http_client
+        .post(&state.config.model_api_url)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|err| {
+            tracing::error!("请求模型服务失败: {err}");
+            AppError::BadGateway(format!("请求模型服务失败: {err}"))
+        })?;
+
+    if !response.status().is_success() {
+        let status = response.status();
+        tracing::error!("模型服务返回错误状态: {status}");
+        return Err(AppError::BadGateway(format!(
+            "模型服务返回错误状态: {status}"
+        )));
+    }
+
+    Ok(Sse::new(openai_sse_events(response.bytes_stream())))
+}
+
+type UpstreamByteStream = Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>;
+
+struct SseParserState {
+    upstream: UpstreamByteStream,
+    buffer: Vec<u8>,
+    finished: bool,
+}
+
+/// 将上游 SSE 帧中的 data 字段重新编码为 Axum SSE 事件。
+fn openai_sse_events(
+    upstream: impl Stream<Item = Result<Bytes, reqwest::Error>> + Send + 'static,
+) -> impl Stream<Item = Result<Event, io::Error>> + Send {
+    stream::unfold(
+        SseParserState {
+            upstream: Box::pin(upstream),
+            buffer: Vec::new(),
+            finished: false,
+        },
+        |mut state| async move {
+            loop {
+                if let Some((frame_end, delimiter_len)) = find_sse_frame_end(&state.buffer) {
+                    let frame = state
+                        .buffer
+                        .drain(..frame_end + delimiter_len)
+                        .collect::<Vec<_>>();
+                    if let Some(data) = parse_sse_data(&frame) {
+                        return Some((Ok(Event::default().data(data)), state));
+                    }
+                    continue;
+                }
+
+                if state.finished {
+                    if state.buffer.is_empty() {
+                        return None;
+                    }
+                    let frame = std::mem::take(&mut state.buffer);
+                    return parse_sse_data(&frame)
+                        .map(|data| (Ok(Event::default().data(data)), state));
+                }
+
+                match state.upstream.next().await {
+                    Some(Ok(chunk)) => state.buffer.extend_from_slice(&chunk),
+                    Some(Err(err)) => {
+                        state.finished = true;
+                        state.buffer.clear();
+                        return Some((Err(io::Error::other(err)), state));
+                    }
+                    None => state.finished = true,
+                }
+            }
+        },
+    )
+}
+
+#[cfg(test)]
+mod proxy_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn parses_sse_frames_across_chunks_and_crlf() {
+        let chunks = [
+            Bytes::from_static(b"data: {\"choices\":[{\"delta\":"),
+            Bytes::from_static(b"{\"content\":\"hi\"}}]}\r\n\r\ndata: [DONE]\r\n\r\n"),
+        ];
+        let upstream = stream::iter(chunks.into_iter().map(Ok::<_, reqwest::Error>));
+        let response = Sse::new(openai_sse_events(upstream)).into_response();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body = String::from_utf8(body.to_vec()).unwrap();
+
+        assert!(body.contains("data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}"));
+        assert!(body.contains("data: [DONE]"));
+    }
+}
+
+fn find_sse_frame_end(buffer: &[u8]) -> Option<(usize, usize)> {
+    let lf = buffer.windows(2).position(|window| window == b"\n\n");
+    let crlf = buffer.windows(4).position(|window| window == b"\r\n\r\n");
+    match (lf, crlf) {
+        (Some(lf), Some(crlf)) if crlf < lf => Some((crlf, 4)),
+        (Some(lf), _) => Some((lf, 2)),
+        (None, Some(crlf)) => Some((crlf, 4)),
+        (None, None) => None,
+    }
+}
+
+fn parse_sse_data(frame: &[u8]) -> Option<String> {
+    let text = String::from_utf8_lossy(frame);
+    let data = text
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim_end_matches('\r');
+            let value = line.strip_prefix("data:")?;
+            Some(value.strip_prefix(' ').unwrap_or(value))
+        })
+        .collect::<Vec<_>>();
+    (!data.is_empty()).then(|| data.join("\n"))
+}
+
 /// 构造 CORS 层：
 /// - 显式配置列表：含 `*` 放行任意源，否则按精确 Origin 匹配；
-/// - 未配置：放行 `chrome-extension://` 前缀与本地 Vite 开发端口。
+/// - 未配置：放行 `chrome-extension://` 前缀与本地 Vite 开发端口（5173 / 5433）。
 fn build_cors_layer(config: &AppConfig) -> CorsLayer {
     let layer = CorsLayer::new()
         .allow_methods([
@@ -131,7 +272,9 @@ fn build_cors_layer(config: &AppConfig) -> CorsLayer {
         ]);
 
     match &config.cors_allowed_origins {
-        Some(origins) if origins.iter().any(|o| o == "*") => layer.allow_origin(tower_http::cors::Any),
+        Some(origins) if origins.iter().any(|o| o == "*") => {
+            layer.allow_origin(tower_http::cors::Any)
+        }
         Some(origins) => {
             let parsed: Vec<HeaderValue> = origins
                 .iter()
@@ -149,8 +292,8 @@ fn build_cors_layer(config: &AppConfig) -> CorsLayer {
             |origin: &HeaderValue, _parts: &axum::http::request::Parts| {
                 origin.to_str().is_ok_and(|o| {
                     o.starts_with("chrome-extension://")
-                        || o == "http://localhost:5173"
-                        || o == "http://127.0.0.1:5173"
+                        || o == "http://localhost:5432"
+                        || o == "http://127.0.0.1:5432"
                 })
             },
         )),
@@ -158,11 +301,7 @@ fn build_cors_layer(config: &AppConfig) -> CorsLayer {
 }
 
 /// 可选鉴权中间件：设置了 api_token 时校验 Bearer / X-API-Key，否则全部放行
-async fn auth_middleware(
-    State(state): State<AppState>,
-    req: Request,
-    next: Next,
-) -> Response {
+async fn auth_middleware(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let Some(expected) = &state.config.api_token else {
         return next.run(req).await;
     };

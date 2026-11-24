@@ -69,6 +69,8 @@ import {
   type MemoryEntry,
   type MemoryImportance,
 } from "@/services/memory";
+import CharacterSphere from "@/components/CharacterSphere";
+import { getMemoryWordFrequencies } from "./memory/word-frequency";
 import KnowledgeGraphAI from "./memory/KnowledgeGraphAI";
 import type {
   GraphNode,
@@ -192,7 +194,9 @@ const MemoryManagerView: React.FC = () => {
   /** 正在编辑的记忆条目 —— 仅 editMemory 模式下有值 */
   const [editingEntry, setEditingEntry] = useState<MemoryEntry | null>(null);
   /** 右侧区域当前视图：记忆条目 / 知识网络 */
-  const [rightView, setRightView] = useState<"list" | "graph">("list");
+  const [rightView, setRightView] = useState<"list" | "graph" | "sphere">(
+    "list",
+  );
   /** 知识网络中被选中的节点 —— 用于详情浮层 */
   const [graphSelected, setGraphSelected] = useState<GraphNode | null>(null);
   /** 单条删除确认 —— 不用 Modal.confirm 静态方法，改用 state 驱动的 Modal，避免被 ConfigProvider 隔离 */
@@ -318,6 +322,29 @@ const MemoryManagerView: React.FC = () => {
 
     return result;
   }, [decoratedEntries, decayFilter, textFilter, sortOrder]);
+
+  const memoryTokenFrequencies = useMemo(() => {
+    return getMemoryWordFrequencies(entries.map(({ content }) => content));
+  }, [entries]);
+
+  const memorySphereCharacters = useMemo(() => {
+    const highestFrequency = memoryTokenFrequencies[0]?.count ?? 1;
+    const characters = memoryTokenFrequencies
+      .slice(0, 160)
+      .flatMap(({ word, count }) =>
+        Array.from(
+          {
+            length: Math.max(
+              1,
+              Math.round(Math.sqrt(count / highestFrequency) * 16),
+            ),
+          },
+          () => word,
+        ),
+      );
+    console.debug("============== memorySphereCharacters", characters);
+    return characters;
+  }, [memoryTokenFrequencies]);
 
   // ─── 手动唤醒一条记忆（等价于用户再次提起） ─── //
   const handleRecall = async (id: string) => {
@@ -901,7 +928,7 @@ const MemoryManagerView: React.FC = () => {
             </Card>
           </Col>
 
-          {/* 右栏 70%：记忆条目 / 知识网络 二选一 */}
+          {/* 右栏 70%：记忆条目、知识网络或词频球 */}
           <Col flex="1 1 70%" style={{ minWidth: 0 }}>
             <Card
               size="small"
@@ -910,17 +937,20 @@ const MemoryManagerView: React.FC = () => {
                   <Segmented
                     value={rightView}
                     onChange={(value) =>
-                      setRightView(value as "list" | "graph")
+                      setRightView(value as "list" | "graph" | "sphere")
                     }
                     options={[
                       { value: "list", label: "记忆条目" },
                       { value: "graph", label: "知识网络" },
+                      { value: "sphere", label: "词频球" },
                     ]}
                   />
                   <span className="memory-center__count">
                     {rightView === "list"
                       ? `清晰 ${decayStats.active} · 模糊 ${decayStats.fading} · 已遗忘 ${decayStats.forgotten}`
-                      : `${visibleEntries.length} 条记忆`}
+                      : rightView === "graph"
+                        ? `${visibleEntries.length} 条记忆`
+                        : `${memoryTokenFrequencies.length} 个词项 · 显示词频前 ${Math.min(memoryTokenFrequencies.length, 160)} 项`}
                   </span>
                   {rightView === "list" && (
                     <Space size={4}>
@@ -1038,6 +1068,19 @@ const MemoryManagerView: React.FC = () => {
                     </div>
                   )}
                 </div>
+              ) : rightView === "sphere" ? (
+                memorySphereCharacters.length > 0 ? (
+                  <CharacterSphere characters={memorySphereCharacters} />
+                ) : (
+                  <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description={
+                      selectedRole
+                        ? "当前角色暂无可统计的记忆文本"
+                        : "请先选择一个角色"
+                    }
+                  />
+                )
               ) : visibleEntries.length === 0 ? (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}

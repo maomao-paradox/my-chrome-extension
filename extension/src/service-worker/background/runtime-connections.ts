@@ -1,6 +1,7 @@
 import type { DevToolsPortManager } from "./devtools-port-manager";
 import type { StreamManager } from "./stream-manager";
 import type { ChatHistoryMessage } from "@/types/web-mcp";
+import { loadAIConfig } from "../chrome-api/ai-config";
 import { uploadFile } from "../deepseek";
 import { getMemoryService } from "@/services/memory";
 import {
@@ -195,11 +196,17 @@ function registerAiConversationPort(
      * 参考 proactive-chat.ts 的截图上传流程
      * 上传失败静默降级为无图，不阻塞主对话流程
      * ══════════════════════════════════════════════════════════════════ */
+    const aiConfig = await loadAIConfig();
     let fileIds: string[] | undefined;
+    let proxyImageDataUrls: string[] | undefined;
     try {
       if (Array.isArray(imageDataUrls) && imageDataUrls.length > 0) {
-        fileIds = await uploadImageDataUrls(imageDataUrls);
-        console.log("[runtime] 用户图片上传成功:", fileIds.length, "张");
+        if (aiConfig.connectionMode === "backend") {
+          proxyImageDataUrls = imageDataUrls;
+        } else {
+          fileIds = await uploadImageDataUrls(imageDataUrls);
+          console.log("[runtime] 用户图片上传成功:", fileIds.length, "张");
+        }
       }
     } catch (uploadErr) {
       console.warn("[runtime] 用户图片上传异常，降级为无图:", uploadErr);
@@ -220,7 +227,9 @@ function registerAiConversationPort(
         tools,
         targetTabId: resolvedTargetTabId,
         enableLocalMcpTools: enableLocalMcpTools === true,
+        connectionMode: aiConfig.connectionMode,
         fileIds, // ← 用户上传的图片 file_id 列表
+        imageDataUrls: proxyImageDataUrls,
       },
       mood, // ← 顺手传进 StreamManager，避免重复读 storage
       typeof createdAt === "number" ? createdAt : undefined,

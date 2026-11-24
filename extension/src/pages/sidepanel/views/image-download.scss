@@ -161,7 +161,7 @@
     background: rgba(10, 17, 34, 0.8);
     border-radius: 12px;
     padding: 16px 24px;
-    width: 320px;
+    flex: 1;
     border: 1px solid rgba(37, 99, 235, 0.3);
     box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
     backdrop-filter: blur(10px);
@@ -325,6 +325,47 @@
     gap: 10px;
   }
 
+  .regex-groups {
+    margin-bottom: 15px;
+    color: var(--scifi-text);
+
+    h4 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    ul {
+      max-height: 180px;
+      margin: 0;
+      padding: 0 8px 0 0;
+      overflow-y: auto;
+      list-style: none;
+    }
+
+    li + li {
+      margin-top: 4px;
+    }
+
+    .ant-checkbox-wrapper {
+      display: flex;
+      align-items: flex-start;
+      color: var(--scifi-text);
+    }
+
+    code {
+      overflow-wrap: anywhere;
+      color: inherit;
+      font-size: 12px;
+    }
+
+    .regex-sample-count {
+      margin-left: 8px;
+      color: var(--scifi-text-tertiary);
+      white-space: nowrap;
+    }
+  }
+
   /* 科幻风格状态信息 */
   .scifi-status {
     margin-bottom: 8px;
@@ -425,12 +466,20 @@
     letter-spacing: 0.5px;
   }
 
-  /* 科幻风格图片库 */
   .scifi-gallery {
+    flex: 0;
+    padding: 5px;
+    min-width: 50%;
+    height: 740px;
+    overflow-y: auto;
+  }
+
+  /* 科幻风格图片库 */
+  .image-gallery {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
     gap: 20px;
-    min-height: 300px;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+
     align-content: start;
     grid-auto-rows: max-content;
   }
@@ -461,6 +510,11 @@
       z-index: 2;
       transform: scaleX(0.8);
       transition: all 0.3s ease;
+    }
+
+    &.is-excluded {
+      filter: grayscale(1);
+      opacity: 0.45;
     }
 
     &:hover {
@@ -510,6 +564,21 @@
     overflow: hidden;
     z-index: 1;
 
+    .image-preview-trigger {
+      display: block;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: zoom-in;
+
+      &:focus-visible {
+        outline: 2px solid var(--scifi-primary);
+        outline-offset: -2px;
+      }
+    }
+
     img {
       width: 100%;
       height: 100%;
@@ -517,6 +586,11 @@
       background: rgba(10, 17, 34, 0.5);
       transition: transform 0.5s ease;
     }
+  }
+
+  .download-single-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 
   /* 科幻风格覆盖层 */
@@ -671,6 +745,24 @@
     text-align: center;
   }
 
+  .image-preview-modal {
+    max-width: 100vw;
+
+    .ant-modal-body {
+      display: flex;
+      justify-content: center;
+      max-height: 80vh;
+      overflow: auto;
+    }
+
+    .full-image-preview {
+      display: block;
+      max-width: 100%;
+      max-height: 75vh;
+      object-fit: contain;
+    }
+  }
+
   .scifi-empty-text {
     margin-top: 15px;
     color: var(--scifi-text-secondary);
@@ -799,7 +891,30 @@
   }
 }
 
-@media (max-width: 768px) {
+// @media (max-width: 1920px) {
+//   .image-zip-downloader {
+//     .control-panel {
+//       width: 100%;
+//     }
+
+//     .scifi-gallery {
+//       flex: 0;
+//       height: auto;
+//       overflow-y: auto;
+//     }
+
+//     .image-gallery {
+//       // grid-template-columns: repeat(4, minmax(200px, 1fr));
+//     }
+
+//     .filters {
+//       flex-direction: column;
+//       align-items: flex-start;
+//     }
+//   }
+// }
+
+@media (max-width: 1314px) {
   .image-zip-downloader {
     .content {
       flex-direction: column;
@@ -811,7 +926,6 @@
     }
 
     .image-gallery {
-      flex: 1;
       grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     }
 

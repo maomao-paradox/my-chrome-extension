@@ -29,8 +29,10 @@ KIRA:NOVE 记忆系统的 Rust 后端：axum + SQLite（sqlx，WAL 模式），�
 | `SERVER_HOST` | `127.0.0.1` | 监听主机 |
 | `SERVER_PORT` | `8790` | 监听端口 |
 | `DATABASE_URL` | `sqlite://data/memory.db` | 数据库连接串，启动时自动建库 |
+| `MODEL_API_URL` | `http://192.168.20.253:11434/v1/chat/completions` | `/api/v1/chat` 转发的 OpenAI-compatible 模型接口 |
+| `MODEL_ID` | `qwen2.5:latest` | `/api/v1/chat` 请求未提供 `model` 时使用的模型 ID |
 | `API_TOKEN` | （未设置） | 设置后 `/api/*` 要求 `Authorization: Bearer <token>` 或 `X-API-Key`；空串视为未设置 |
-| `CORS_ALLOWED_ORIGINS` | （未设置） | 逗号分隔的允许源列表，含 `*` 放行任意源；未设置时默认放行 `chrome-extension://*` 与本地 Vite 端口（5173） |
+| `CORS_ALLOWED_ORIGINS` | （未设置） | 逗号分隔的允许源列表，含 `*` 放行任意源；未设置时默认放行 `chrome-extension://*` 与本地 Vite 端口（5173、5433） |
 | `MAX_REQUEST_BYTES` | `10485760`（10MB） | 请求体上限，覆盖导入备份的大 JSON 场景 |
 | `RUST_LOG` | `info` | 日志级别（tracing EnvFilter 语法） |
 
@@ -62,6 +64,7 @@ Base：`http://127.0.0.1:8790`，统一 JSON，camelCase 字段。完整机器�
 | --- | --- | --- |
 | GET | `/health` | 存活探针（不依赖 DB） |
 | GET | `/readyz` | 就绪探针（含 DB ping） |
+| POST | `/api/v1/chat` | 转发 OpenAI-compatible 聊天请求，强制 `stream: true`，以 SSE 返回上游增量 |
 | GET | `/api/v1/roles?chatOnly=` | 列出全部角色；`chatOnly=true` 过滤纯工具角色 |
 | GET | `/api/v1/roles/{role}/stats` | 角色记忆条目计数 |
 | DELETE | `/api/v1/roles/{role}` | 忘记该角色一切（entries / identity / short_term），返回 204 |
@@ -88,6 +91,14 @@ Base：`http://127.0.0.1:8790`，统一 JSON，camelCase 字段。完整机器�
 curl -X POST http://127.0.0.1:8790/api/v1/roles/miku/entries \
   -H 'Content-Type: application/json' \
   -d '{"content": "主人喜欢猫", "category": "preference", "importance": "high"}'
+```
+
+流式模型对话（可先检查 `GET /health`；请求中的模型 ID 会原样转发）：
+
+```bash
+curl -N -X POST http://127.0.0.1:8790/api/v1/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"qwen2.5:latest","messages":[{"role":"user","content":"你好"}]}'
 ```
 
 混合排序检索：
@@ -157,6 +168,7 @@ curl http://127.0.0.1:8790/api/v1/roles \
 | `not_found` | 404 | 资源或路由不存在 |
 | `payload_too_large` | 413 | 请求体超出 `MAX_REQUEST_BYTES` |
 | `internal` | 500 | 内部错误（含数据库异常） |
+| `upstream_error` | 502 | 上游模型服务不可用或返回错误状态 |
 
 ## 数据库迁移
 
