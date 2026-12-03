@@ -43,7 +43,7 @@
     "react": "19",
     "react-dom": "19",
     "tailwindcss": "^4.3.3",
-    "three": "0.185.1",
+    "three": "^0.187.0",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2",
     "zod": "^4.3.6",

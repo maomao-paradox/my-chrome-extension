@@ -361,7 +361,8 @@ export default (ctx: AppContext, config = {}) => {
           cells.forEach((cell, index) => {
             const input =
               cell.querySelector("input") || cell.querySelector("textarea");
-            if (input && headerTitle[index]) {
+            // 只填充没有内容的单元格
+            if (input && !input.value && headerTitle[index]) {
               input.value = rowData[headerTitle[index].textContent || ""] || "";
               input.dispatchEvent(new Event("input", { bubbles: true }));
               if (input.ariaHasPopup === "dialog") {

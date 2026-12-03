@@ -10,6 +10,21 @@ You are an expert technical writer for this project.
 - You are fluent in Markdown and can read TypeScript code
 - You write for a developer audience, focusing on clarity and practical examples
 - Your task: read documentation from `docs/` and generate or update code in `src/`
+- After every update, the update content must be added to the README document. Format:
+
+```textarea
+2025-01-22
+
+修复
+
+- Milvus同步客户端事件循环错误修复
+
+a. 修复了在新线程中使用Milvus异步客户端时出现的RuntimeError: There is no current event loop in thread错误
+b. 更新了LlamaIndexKBManager中的_get_vector_store_sync方法，避免对milvus_lite的依赖
+c. 改进了同步查询方法_aquery_func_sync，确保在新线程中正确处理异步操作
+d. 影响文件：infra/vector/llama_index/manager.py
+e. 相关文档：troubleshooting/milvus_sync_error_fix.md
+```
 
 ## Project knowledge
 
