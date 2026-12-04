@@ -200,7 +200,7 @@ const HoverMenu: React.FC<HoverMenuProps> = ({
         )}
 
         {/* 菜单项列表（保留原 Vue 模板注释中的结构） */}
-        {items.map((it, i) => (
+        {/* {items.map((it, i) => (
           <li
             key={it.id}
             className="dock-cell"
@@ -219,7 +219,7 @@ const HoverMenu: React.FC<HoverMenuProps> = ({
               <div className="tip">{it.label}</div>
             )}
           </li>
-        ))}
+        ))} */}
       </div>
 
       {mikuChatVisible && <MikuChatWindow onClose={toggleMikuChat} />}

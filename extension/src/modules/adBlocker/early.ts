@@ -1,37 +1,30 @@
 /**
  * document_start 阶段运行的轻量广告规则应用器。
  * 这里只做规则匹配和替换，不创建选择器 UI，避免首屏出现广告闪帧。
+ * 规则统一从扩展存储读取（见 rules-storage.ts），并缓存到内存供 MutationObserver 复用。
  */
 
-export interface EarlyAdBlockRule {
-  selector?: string;
-  xpath?: string;
-  id?: string;
-  effect?: "hide" | "image" | "gif" | "text" | "html";
-  value?: string;
-}
+import {
+  matchesHostname,
+  readRules,
+  type AdBlockRule,
+} from "./rules-storage";
 
-export const AD_BLOCK_STORAGE_KEY = "kria-nove:ad-block-rules";
+export { AD_BLOCK_STORAGE_KEY } from "./rules-storage";
 
-export const readEarlyRules = (): EarlyAdBlockRule[] => {
-  try {
-    const value = JSON.parse(
-      window.localStorage.getItem(AD_BLOCK_STORAGE_KEY) || "[]",
-    );
-    return Array.isArray(value) ? value : [];
-  } catch {
-    return [];
-  }
-};
+/** 当前站点规则缓存，避免每次 DOM 变更都读取扩展存储 */
+let siteRules: AdBlockRule[] = [];
 
-export const writeEarlyRules = (rules: EarlyAdBlockRule[]): void => {
-  window.localStorage.setItem(
-    AD_BLOCK_STORAGE_KEY,
-    JSON.stringify(rules.slice(-200)),
+/** 读取当前站点适用的规则 */
+export const readEarlyRules = async (): Promise<AdBlockRule[]> => {
+  const hostname = window.location.hostname;
+  siteRules = (await readRules()).filter((rule) =>
+    matchesHostname(rule, hostname),
   );
+  return siteRules;
 };
 
-export const resolveRuleElement = (rule: EarlyAdBlockRule): HTMLElement | null => {
+export const resolveRuleElement = (rule: AdBlockRule): HTMLElement | null => {
   if (rule.id) {
     const byId = document.getElementById(rule.id);
     if (byId) return byId;
@@ -75,7 +68,7 @@ const sanitizeHtml = (value: string): string => {
 
 export const applyEarlyRule = (
   element: HTMLElement,
-  rule: EarlyAdBlockRule,
+  rule: AdBlockRule,
 ): void => {
   if (
     element === document.body ||
@@ -125,8 +118,9 @@ export const applyEarlyRule = (
   }
 };
 
+/** 用缓存中的规则重新扫描页面 */
 export const applyEarlyRules = (): void => {
-  readEarlyRules().forEach((rule) => {
+  siteRules.forEach((rule) => {
     const element = resolveRuleElement(rule);
     if (element) applyEarlyRule(element, rule);
   });
@@ -134,8 +128,11 @@ export const applyEarlyRules = (): void => {
 
 let earlyObserver: MutationObserver | null = null;
 
-export const installEarlyAdBlocker = (): void => {
+export const installEarlyAdBlocker = async (): Promise<void> => {
   if (typeof window === "undefined" || typeof document === "undefined") return;
+
+  await readEarlyRules();
+
   const start = (): void => {
     applyEarlyRules();
     if (!earlyObserver && document.documentElement) {
@@ -153,4 +150,5 @@ export const installEarlyAdBlocker = (): void => {
 export const stopEarlyAdBlocker = (): void => {
   earlyObserver?.disconnect();
   earlyObserver = null;
+  siteRules = [];
 };

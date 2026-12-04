@@ -14,7 +14,6 @@ import { createPageTools } from "./page-tools";
 import { installTopFrameEventBridge } from "./iframe-event-bridge";
 import { initializeShadowMessage } from "./shadow-message";
 import { initializeWebpageMouseTrail } from "./mouse-trail";
-import { stopEarlyAdBlocker } from "@/modules/adBlocker/early";
 
 const getCurrentPort = (): string => {
   const { port, protocol } = new URL(window.location.origin);
@@ -216,14 +215,9 @@ export const initializeContent = async (ctx: AppContext): Promise<void> => {
     initializeShadowMessage(ctx);
     await initializeWebpageMouseTrail();
     await loadAppOptions(moduleManager.applyConfig);
-    // 广告规则属于页面级能力，始终加载以便在刷新后立即应用 localStorage 规则。
-    const appConfig = await storage.ext.local.get(appConfigKey, {} as any);
-    if ((appConfig as any)?.adBlocker?.enabled === true) {
-      const adBlocker = await moduleManager.getOrLoadModule("adBlocker");
-      adBlocker?.enable?.();
-    } else {
-      stopEarlyAdBlocker();
-    }
+    // 广告拦截属于扩展默认能力（不再提供独立开关），始终加载并应用当前站点规则
+    const adBlocker = await moduleManager.getOrLoadModule("adBlocker");
+    adBlocker?.enable?.();
     await moduleManager.loadContentScripts();
   });
 

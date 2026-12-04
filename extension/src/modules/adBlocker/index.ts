@@ -1,7 +1,7 @@
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { getShadowContext, injectStyles } from "@/document-api";
-import { applyRules } from "./adBlocker";
+import { applyRules, loadSiteRules } from "./adBlocker";
 import AdBlockerApp from "./App";
 import { stopEarlyAdBlocker } from "./early";
 import styles from "./style.scss?raw";
@@ -16,8 +16,10 @@ class AdBlockerModule {
   async inject(): Promise<void> {
     if (window.self !== window.top) return;
     stopEarlyAdBlocker();
+    // 规则存放在扩展存储中，异步加载后再扫描页面
+    await loadSiteRules();
     applyRules();
-    this.mountUi();
+    /** 只在需要点选时挂载 UI，普通页面仅保留规则监听 */
     if (!this.observer) {
       this.observer = new MutationObserver(() => applyRules());
       this.observer.observe(document.documentElement, {
@@ -42,6 +44,7 @@ class AdBlockerModule {
 
   async triggerAdBlocker(): Promise<void> {
     await this.inject();
+    this.mountUi();
     this.startRequest += 1;
     this.renderUi();
   }

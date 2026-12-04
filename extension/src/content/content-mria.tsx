@@ -568,9 +568,8 @@ export default (ctx: AppContext & { userInfo: any }, config = {}) => {
       selector: "#app > div > div.navbar > div.top-menu",
       callback: (el: HTMLElement): void => {
         getCustomNavLinks().forEach(([name, url]) => {
-          const cloned = cloneEl({
+          const cloned = cloneEl(el.children[0] as HTMLElement, {
             deep: true,
-            el: el.children[0] as HTMLElement,
             eventlistener: { click: () => ctx.open(url, "_blank") },
           });
           cloned.classList.remove("is-active");

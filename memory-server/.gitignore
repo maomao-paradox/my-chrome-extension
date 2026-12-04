@@ -1,3 +1,9 @@
 # Backend
 target
 data/*
+!data/.gitkeep
+
+# 忽略本地数据库文件
+*.db
+*.db-shm
+*.db-wal

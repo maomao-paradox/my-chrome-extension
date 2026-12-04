@@ -15,6 +15,11 @@ const menuList: MenuItem[] = [
     contexts: ["all"],
   },
   {
+    id: "AD_BLOCK_PICK",
+    title: "广告拦截（点选页面元素）",
+    contexts: ["all"],
+  },
+  {
     id: "DISABLE_ON_THIS_DOMAIN",
     title: "在此站点禁用/启用扩展",
     contexts: ["all"],
@@ -29,6 +34,28 @@ const menuList: MenuItem[] = [
 const menuHandlers: ContextMenuHandler = {
   OPEN_SIDEPANEL: (tab) => {
     chrome.sidePanel.open({ tabId: tab.id, windowId: tab.windowId });
+  },
+  AD_BLOCK_PICK: async (tab) => {
+    if (!tab.id) return;
+    try {
+      // 交给内容脚本进入点选状态；广告拦截已是默认能力，无需先判断开关
+      await chrome.tabs.sendMessage(tab.id, {
+        type: "TRIGGER_COMPONENT_CAPTURE",
+        target: "content",
+      });
+    } catch (error) {
+      console.error("触发广告拦截失败:", error);
+      try {
+        chrome.notifications.create({
+          type: "basic",
+          iconUrl: "icons/favicon48.ico",
+          title: "广告拦截不可用",
+          message: "当前页面无法使用广告拦截，请刷新页面或更换站点后重试。",
+        });
+      } catch (notifyError) {
+        console.error("创建通知失败:", notifyError);
+      }
+    }
   },
   DISABLE_ON_THIS_DOMAIN: async (tab) => {
     try {

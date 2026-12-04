@@ -3,7 +3,6 @@ import type { ContentModuleManager } from "./module-manager";
 import type { PageTools } from "./page-tools";
 import { applyWebpageMouseTrail } from "./mouse-trail";
 import { getAssetsAbstractPathSync } from "@/utils";
-import { stopEarlyAdBlocker } from "@/modules/adBlocker/early";
 import { scanImages } from "@/document-api/image-zip-download";
 
 export type ContentMessageHandler = (
@@ -81,10 +80,8 @@ export const createMessageHandlers = (
   },
 
   CONFIG_UPDATE: (data, sendResponse) => {
+    // 广告拦截不再受配置开关控制，配置更新只影响其它模块
     moduleManager.applyConfig(data);
-    if (data?.adBlocker?.enabled !== true) {
-      stopEarlyAdBlocker();
-    }
     sendResponse({ success: true, msg: "CONFIG_UPDATE success!" });
     return true;
   },

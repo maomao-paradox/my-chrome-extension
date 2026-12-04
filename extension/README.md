@@ -334,6 +334,22 @@ await chrome.runtime.sendMessage({
 />
 ```
 
+### 广告拦截入口与规则配置
+
+2026-12-04
+
+修改
+
+- 广告拦截入口迁移到浏览器右键菜单，Options 左上角改为规则配置页
+
+a. 右键菜单新增「广告拦截（点选页面元素）」，由后台向内容脚本发送 `TRIGGER_COMPONENT_CAPTURE`，不再依赖 popup 页签
+b. 取消 popup 的「拦截」独立入口，移除设置页中的广告拦截开关，广告拦截默认开启
+c. 拦截规则统一存放于 `chrome.storage.local`（键 `kria-nove:ad-block-rules`），旧版本写入宿主页面 localStorage 的规则会在首次读取时自动迁移合并
+d. 规则按站点域名匹配，避免不同站点使用相同选择器时互相误拦截
+e. Options 页面左上角「广告拦截」面板按站点展示全部规则，支持编辑选择器、拦截效果、替换内容以及删除规则
+f. 影响文件：`src/modules/adBlocker/{rules-storage,adBlocker,early,index,App}.ts(x)`、`src/service-worker/background/context-menu.ts`、`src/pages/options/views/AdBlockRulesView.tsx`、`src/pages/options/{App.tsx,layout/PanelNav.tsx,views/starshipModules.ts}`、`src/pages/popup/{App.tsx,composables/usePluginManager.ts}`
+g. 相关单测：`test/react-adblock-rules.spec.ts`
+
 ## License
 
 MIT

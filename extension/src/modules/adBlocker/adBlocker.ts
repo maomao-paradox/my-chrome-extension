@@ -1,33 +1,32 @@
 import { getCSSSelector } from "@/document-api";
+import {
+  matchesHostname,
+  readRules,
+  writeRules,
+  type AdBlockEffect,
+  type AdBlockRule,
+} from "./rules-storage";
 
-export interface AdBlockRule {
-  selector?: string;
-  xpath?: string;
-  id?: string;
-  tagName: string;
-  className?: string;
-  hostname: string;
-  createdAt: string;
-  /** hide keeps the legacy behavior; other effects replace the element contents. */
-  effect?: "hide" | "image" | "gif" | "text" | "html";
-  value?: string;
-}
+export type { AdBlockEffect, AdBlockRule } from "./rules-storage";
 
-export type AdBlockEffect = NonNullable<AdBlockRule["effect"]>;
+export const getRules = (): Promise<AdBlockRule[]> => readRules();
 
-const STORAGE_KEY = "kria-nove:ad-block-rules";
+export const saveRules = (rules: AdBlockRule[]): Promise<void> =>
+  writeRules(rules);
 
-export const getRules = (): AdBlockRule[] => {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-};
+/**
+ * 当前站点已生效的规则缓存。
+ * MutationObserver 回调触发频率很高，这里只读缓存，避免每次变更都访问扩展存储。
+ */
+let siteRules: AdBlockRule[] = [];
 
-export const saveRules = (rules: AdBlockRule[]): void => {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(rules.slice(-200)));
+/** 从扩展存储加载当前站点的规则到缓存 */
+export const loadSiteRules = async (): Promise<AdBlockRule[]> => {
+  const hostname = window.location.hostname;
+  siteRules = (await readRules()).filter((rule) =>
+    matchesHostname(rule, hostname),
+  );
+  return siteRules;
 };
 
 const safeHtml = (value: string): string => {
@@ -124,27 +123,48 @@ export const xpathFor = (element: Element): string => {
   return `/${parts.join("/")}`;
 };
 
-export const createRule = (element: HTMLElement, effect: AdBlockEffect, value = ""): AdBlockRule => ({
+export const createRule = (
+  element: HTMLElement,
+  effect: AdBlockEffect,
+  value = "",
+): AdBlockRule => ({
   selector: getCSSSelector(element),
   xpath: xpathFor(element),
   id: element.id || undefined,
   tagName: element.tagName.toLowerCase(),
-  className: typeof element.className === "string" && element.className ? element.className : undefined,
+  className:
+    typeof element.className === "string" && element.className
+      ? element.className
+      : undefined,
   hostname: location.hostname,
   createdAt: new Date().toISOString(),
   effect,
   value: value || undefined,
 });
 
-export const blockElement = (element: HTMLElement, effect: AdBlockEffect = "hide", value = ""): AdBlockRule => {
+/** 判断两条规则是否指向同一站点上的同一元素 */
+const isSameTarget = (rule: AdBlockRule, target: AdBlockRule): boolean => {
+  if (!matchesHostname(rule, target.hostname)) return false;
+  if (target.id && rule.id === target.id) return true;
+  if (target.selector && rule.selector === target.selector) return true;
+  if (target.xpath && rule.xpath === target.xpath) return true;
+  return false;
+};
+
+/** 拦截元素：保存规则到扩展存储，并立即应用到页面 */
+export const blockElement = async (
+  element: HTMLElement,
+  effect: AdBlockEffect = "hide",
+  value = "",
+): Promise<AdBlockRule> => {
   const rule = createRule(element, effect, value);
-  const rules = getRules().filter((item) => {
-    if (rule.id && item.id === rule.id) return false;
-    if (rule.selector && item.selector === rule.selector) return false;
-    if (rule.xpath && item.xpath === rule.xpath) return false;
-    return true;
-  });
-  saveRules([...rules, rule]);
+  const rules = (await readRules()).filter((item) => !isSameTarget(item, rule));
+  await writeRules([...rules, rule]);
+  // 同步更新当前页面缓存，避免等待下一页加载
+  siteRules = [
+    ...siteRules.filter((item) => !isSameTarget(item, rule)),
+    rule,
+  ];
   applyRule(element, rule);
   return rule;
 };
@@ -173,9 +193,10 @@ export const resolveRuleElement = (
   return null;
 };
 
+/** 用缓存中的当前站点规则重新扫描页面 */
 export const applyRules = (): void => {
-  getRules().forEach((rule) => {
-    const element = resolveRuleElement(rule) as HTMLElement | null;
+  siteRules.forEach((rule) => {
+    const element = resolveRuleElement(rule);
     if (element) applyRule(element, rule);
   });
 };

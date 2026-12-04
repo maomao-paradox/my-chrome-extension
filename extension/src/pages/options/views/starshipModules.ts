@@ -109,16 +109,16 @@ export const STARSHIP_MODULES: StarshipModuleMeta[] = [
   },
   {
     id: StarshipPanelId.TopLeft,
-    glyph: "XHR",
-    title: "拦截矩阵",
-    code: "Interceptor Bay",
+    glyph: "ADB",
+    title: "广告拦截",
+    code: "Ad Shield",
     section: "Deck-02",
-    description: "管理 XHR 规则、域名白名单与测试链路。",
+    description: "查看各站点已保存的广告拦截规则，可编辑拦截效果或删除规则。",
     position: { x: -1, y: 1 },
     defaultTelemetry: {
       status: StarshipStatus.Standby,
-      headline: "暂无拦截规则",
-      detail: "可为接口响应建立定向篡改矩阵",
+      headline: "尚未配置拦截规则",
+      detail: "在页面右键选择广告拦截即可添加规则",
       metric: "00",
     },
     overview: {

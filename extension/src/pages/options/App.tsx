@@ -27,7 +27,7 @@ import ContentScriptDomainConfig from "./views/ContentScriptDomainConfig";
 import ExtensionSettings from "./views/ExtensionSettings";
 import ErrorMonitorConfig from "./views/ErrorMonitorConfig";
 import BrowserVarView from "./views/BrowserVarView";
-import XHRuleOption from "./views/XHRuleOption";
+import AdBlockRulesView from "./views/AdBlockRulesView";
 import AITerminalView from "./views/AITerminalView";
 import KnowledgeGraphView from "./views/KnowledgeGraphView";
 import MemoryManagerView from "./views/MemoryManagerView";
@@ -61,7 +61,7 @@ const componentMap: Record<
 > = {
   main: HeroSection,
   top: ErrorMonitorConfig,
-  "top-left": XHRuleOption,
+  "top-left": AdBlockRulesView,
   "top-right": MemoryManagerView,
   left: ExtensionSettings,
   right: McpToolsView,

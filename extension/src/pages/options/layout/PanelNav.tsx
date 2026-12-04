@@ -34,6 +34,7 @@ import {
   getViewportTransform,
   isEditableTarget,
 } from "./panel-coordinates";
+import { readRules } from "@/modules/adBlocker/rules-storage";
 
 // 样式
 import "./style.scss";
@@ -596,23 +597,24 @@ const PanelNavShell: React.FC<PanelNavShellProps> = ({
         detail: `白名单 ${whitelistCount} / 黑名单 ${blacklistCount}`,
       };
 
-      const rules = safeJsonParse<any[]>(
-        window.localStorage.getItem("mria_xhr_rules"),
-        [],
-      );
-      const xhrWhitelist = safeJsonParse<string[]>(
-        window.localStorage.getItem("mria_xhr_whitelist"),
-        [],
-      );
-      const enabledRules = rules.filter(
-        (rule) => rule?.enabled !== false,
-      ).length;
+      const adBlockRules = await readRules();
+      const adBlockSites = new Set(
+        adBlockRules.map((rule) => rule.hostname),
+      ).size;
       next["top-left"] = {
         status:
-          enabledRules > 0 ? StarshipStatus.Online : StarshipStatus.Standby,
-        metric: `${enabledRules}/${rules.length}`,
-        headline: enabledRules > 0 ? "拦截矩阵已部署" : "拦截矩阵空载",
-        detail: `白名单 ${xhrWhitelist.length} 个域名入口`,
+          adBlockRules.length > 0
+            ? StarshipStatus.Online
+            : StarshipStatus.Standby,
+        metric: String(adBlockRules.length).padStart(2, "0"),
+        headline:
+          adBlockRules.length > 0
+            ? `已保存 ${adBlockRules.length} 条拦截规则`
+            : "尚未配置拦截规则",
+        detail:
+          adBlockRules.length > 0
+            ? `覆盖站点 ${adBlockSites} 个`
+            : "在页面右键即可添加拦截规则",
       };
 
       // @ts-ignore

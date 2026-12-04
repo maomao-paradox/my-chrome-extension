@@ -9,7 +9,6 @@
 
 import { installGlobalLogger } from "@/utils";
 import { installEarlyAdBlocker } from "@/modules/adBlocker/early";
-import { appConfigKey } from "@/config";
 import "@/sfs/web-mcp.js";
 
 type DomainConfig = {
@@ -27,8 +26,8 @@ const LOGGER_TITLE = "ZERO DEBUG";
 
 installGlobalLogger({ title: LOGGER_TITLE, enabled: false });
 
-// 是否启用广告拦截由 popup 设置页的 appConfig.adBlocker.enabled 控制。
-// 早期规则应用器仍在 document_start 启动，但只有开关打开时才读取和应用规则。
+// 广告拦截是扩展的默认能力（不再提供独立开关）。
+// 早期规则应用器在 document_start 启动，只应用当前站点已保存的规则。
 
 const parseDomains = (domainsString: string): [string, string][] => {
   if (!domainsString) {
@@ -127,16 +126,11 @@ const loadRuntime = async (): Promise<void> => {
       DISABLED_DOMAINS_KEY,
       DOMAIN_CONFIGS_KEY,
       EXTENSION_CONFIGS_KEY,
-      appConfigKey,
     ]);
     const disabledDomains = snapshot[DISABLED_DOMAINS_KEY] || [];
     const domainConfigs = (snapshot[DOMAIN_CONFIGS_KEY] || {}) as DomainConfigs;
     const extensionSettings: Record<string, any> =
       snapshot[EXTENSION_CONFIGS_KEY] || {};
-    const appConfig = (snapshot.appConfig || {}) as Record<
-      string,
-      { enabled?: boolean }
-    >;
 
     maLogger.setTitle(LOGGER_TITLE);
     maLogger.setEnabled(extensionSettings.debugMode === true);
@@ -153,9 +147,7 @@ const loadRuntime = async (): Promise<void> => {
       return;
     }
 
-    if (appConfig.adBlocker?.enabled === true) {
-      installEarlyAdBlocker();
-    }
+    await installEarlyAdBlocker();
   } catch (error) {
     console.error("content bootstrap 检查失败，继续加载 runtime:", error);
   }

@@ -115,7 +115,7 @@ export const CapturePage: React.FC = () => {
     try {
       const config = await chrome?.storage?.local?.get(appConfigKey);
       setIsAdBlockerEnabled(
-        config?.[appConfigKey]?.adBlocker?.enabled === true,
+        (config?.[appConfigKey] as any)?.adBlocker?.enabled === true,
       );
       await Promise.allSettled([
         checkDomainStatus(),

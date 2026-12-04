@@ -8,14 +8,12 @@
 import React, { useState, useEffect } from "react";
 import {
   SettingOutlined,
-  CameraOutlined,
   PushpinOutlined,
   ClockCircleOutlined,
   TrophyOutlined,
 } from "@ant-design/icons";
 import BookmarkPage from "./views/BookmarkPage";
 import SettingPage from "./views/SettingPage";
-import CapturePage from "./views/CapturePage";
 import TOTPTokenPage from "./views/TOTPTokenPage";
 import AchievementPage from "./views/AchievementPage";
 import { useDomainState } from "./composables/useDomainState";
@@ -44,13 +42,6 @@ const TABS: TabConfig[] = [
     hint: "管理片段笔记，快速回溯对应页面。",
     icon: <PushpinOutlined />,
     component: BookmarkPage,
-  },
-  {
-    key: "capture",
-    label: "拦截",
-    hint: "点击页面广告后调整层级，确认后立即隐藏并保存规则。",
-    icon: <CameraOutlined />,
-    component: CapturePage,
   },
   {
     key: "tokens",

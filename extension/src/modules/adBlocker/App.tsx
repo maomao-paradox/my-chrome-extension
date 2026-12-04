@@ -322,10 +322,16 @@ const AdBlockerApp: React.FC<AdBlockerAppProps> = ({ startRequest }) => {
     reader.readAsDataURL(file);
   };
 
-  const handleConfirm = (): void => {
+  const handleConfirm = async (): Promise<void> => {
     if (!selectedElement || isConfirmDisabled) return;
-    blockElement(selectedElement, effect, replacementValue);
-    stopInteraction();
+    try {
+      // 规则写入扩展存储后再退出选择态
+      await blockElement(selectedElement, effect, replacementValue);
+      stopInteraction();
+    } catch (error) {
+      setErrorMessage("规则保存失败，请重试");
+      maLogger.error("保存广告拦截规则失败:", error);
+    }
   };
 
   if (mode === "idle") return null;

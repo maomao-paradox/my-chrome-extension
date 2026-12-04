@@ -63,6 +63,189 @@
 .options-node-editor { align-self: start; }
 .options-list-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(105, 183, 255, 0.12); }
 
+/* ── 广告拦截规则配置 ── */
+.adblock-rules-view {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adblock-rules__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(105, 183, 255, 0.16);
+}
+
+.adblock-rules__meta {
+  margin: 0;
+  font-family: "Courier New", monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(170, 207, 228, 0.78);
+}
+
+.adblock-rules__refresh {
+  border: 1px solid rgba(122, 247, 208, 0.45);
+  background: rgba(122, 247, 208, 0.08);
+  color: #eaffff;
+  padding: 6px 12px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: rgba(122, 247, 208, 0.18);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.adblock-rules__notice {
+  min-height: 16px;
+  margin: 0;
+  font-size: 11px;
+  color: rgba(122, 247, 208, 0.82);
+}
+
+.adblock-rules__empty {
+  display: grid;
+  gap: 6px;
+  padding: 24px 16px;
+  text-align: center;
+  color: rgba(170, 207, 228, 0.68);
+  border: 1px dashed rgba(105, 183, 255, 0.22);
+
+  strong {
+    color: #dff7ff;
+    font-size: 13px;
+  }
+
+  span {
+    font-size: 12px;
+  }
+}
+
+/* 规则列表在面板内部滚动，避免撑破 module-shell */
+.adblock-rules__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.adblock-rules__group {
+  border: 1px solid rgba(105, 183, 255, 0.2);
+  background: rgba(5, 13, 24, 0.78);
+}
+
+.adblock-rules__group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(105, 183, 255, 0.14);
+
+  h3 {
+    margin: 0;
+    font-size: 12px;
+    font-family: "Courier New", monospace;
+    color: #7af7d0;
+  }
+
+  span {
+    font-size: 11px;
+    color: rgba(170, 207, 228, 0.62);
+  }
+}
+
+.adblock-rules__item {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(105, 183, 255, 0.08);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.adblock-rules__item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  code {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 11px;
+    color: #cbd5e1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.adblock-rules__tag {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: rgba(122, 247, 208, 0.9);
+  border: 1px solid rgba(122, 247, 208, 0.35);
+}
+
+.adblock-rules__remove {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  font-size: 11px;
+  color: #ffb4b4;
+  background: transparent;
+  border: 1px solid rgba(255, 120, 120, 0.4);
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(255, 120, 120, 0.14);
+  }
+}
+
+.adblock-rules__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 8px;
+
+  label {
+    display: grid;
+    gap: 3px;
+    font-size: 10px;
+    color: rgba(170, 207, 228, 0.62);
+  }
+
+  input,
+  select {
+    width: 100%;
+    padding: 5px 7px;
+    font-size: 11px;
+    color: #edfaff;
+    background: rgba(3, 10, 18, 0.82);
+    border: 1px solid rgba(96, 181, 239, 0.2);
+  }
+}
+
+@media (max-width: 760px) {
+  .adblock-rules__fields {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ── MCP 工具列表 ── */
 .mcp-tools-grid {
   display: grid;

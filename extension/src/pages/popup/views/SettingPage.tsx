@@ -117,12 +117,12 @@ export const SettingPage: FC<{}> = () => {
 
   /** 已启用的插件数量 */
   const enabledPluginCount = pluginConfigEntries.filter(([, app]) =>
-    Boolean(app.enabled),
+    Boolean(app?.enabled || false),
   ).length;
 
   /** 已配置路由的插件数量 */
   const routedPluginCount = pluginConfigEntries.filter(
-    ([, value]) => value.type !== undefined,
+    ([, value]) => value?.type !== undefined,
   ).length;
 
   /** 当前主题标签 */
@@ -252,9 +252,12 @@ export const SettingPage: FC<{}> = () => {
 
   /** 加载配置 */
   const loadConfig = useCallback(async (): Promise<void> => {
+    console.log("加载配置");
     try {
       await loadPluginConfigs();
       await loadDomainConfigs();
+      console.log("配置加载完成");
+      console.table(pluginConfigs);
     } catch (error) {
       maLogger.error("加载配置失败:", error);
     }

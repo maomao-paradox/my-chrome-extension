@@ -38,7 +38,10 @@ export const usePluginManager = () => {
         // 比较本地存储的配置和最新配置，更新默认配置
         // 新增的配置要补充到里面
         // 如果本地配置多，则保留本地配置，但是不展示在设置页面
-        const allowedConfigKeys = appDomains.filter(Boolean);
+        // 广告拦截已是默认能力，不再作为可切换配置项展示
+        const allowedConfigKeys = appDomains.filter(
+          (key) => Boolean(key) && key !== "adBlocker",
+        );
         setPluginConfigs(
           allowedConfigKeys.reduce(
             (acc: ModuleConfigMap, key: string) => ({
