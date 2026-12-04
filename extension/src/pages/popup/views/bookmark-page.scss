@@ -63,11 +63,11 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 7px;
-  padding: 8px;
-  border-radius: 15px;
-  border: 1px solid var(--popup-border);
-  background: var(--popup-panel-bg);
-  box-shadow: var(--popup-shadow-soft), var(--popup-inset-highlight);
+  // padding: 8px;
+  // border-radius: 15px;
+  // border: 1px solid var(--popup-border);
+  // background: var(--popup-panel-bg);
+  // box-shadow: var(--popup-shadow-soft), var(--popup-inset-highlight);
 
   &-input-shell {
     min-width: 0;
@@ -92,8 +92,6 @@
 
   &-icon {
     flex-shrink: 0;
-    width: 15px;
-    height: 15px;
     display: inline-flex;
     align-items: center;
     justify-content: center;

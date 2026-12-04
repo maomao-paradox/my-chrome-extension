@@ -8,9 +8,8 @@
 import React, { useState, useEffect } from "react";
 import {
   SettingOutlined,
-  PushpinOutlined,
-  ClockCircleOutlined,
-  TrophyOutlined,
+  StarOutlined,
+  SafetyOutlined,
 } from "@ant-design/icons";
 import BookmarkPage from "./views/BookmarkPage";
 import SettingPage from "./views/SettingPage";
@@ -40,29 +39,34 @@ const TABS: TabConfig[] = [
     key: "bookmarks",
     label: "笔记",
     hint: "管理片段笔记，快速回溯对应页面。",
-    icon: <PushpinOutlined />,
+    icon: (
+      <StarOutlined
+        style={{ fontSize: "16px" }}
+      />
+    ),
     component: BookmarkPage,
   },
   {
     key: "tokens",
     label: "令牌",
     hint: "查看后端生成的动态验证码。",
-    icon: <ClockCircleOutlined />,
+    icon: (
+      <SafetyOutlined
+        style={{ fontSize: "16px" }}
+      />
+    ),
     component: TOTPTokenPage,
   },
   {
     key: "settings",
     label: "设置",
     hint: "管理内容脚本与插件默认打开方式。",
-    icon: <SettingOutlined />,
+    icon: (
+      <SettingOutlined
+        style={{ fontSize: "16px" }}
+      />
+    ),
     component: SettingPage,
-  },
-  {
-    key: "achievements",
-    label: "成就",
-    hint: "查看已发现的隐藏成就。",
-    icon: <TrophyOutlined />,
-    component: AchievementPage,
   },
 ];
 

@@ -5,7 +5,13 @@
  * @file src/pages/popup/views/BookmarkPage.tsx
  * @description React 版书签管理页面 - 管理片段笔记，快速回溯对应页面
  */
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+} from "react";
 import {
   SearchOutlined,
   CloseOutlined,
@@ -14,11 +20,11 @@ import {
   ImportOutlined,
   LinkOutlined,
   PushpinOutlined,
-} from '@ant-design/icons';
-import TableContainer from '../layout/TableContainer';
-import { Bookmark } from '@/types/components';
-import { BookmarkStorage } from '@/services/bookmarkStorage';
-import './bookmark-page.scss';
+} from "@ant-design/icons";
+import TableContainer from "../layout/TableContainer";
+import { Bookmark } from "@/types/components";
+import { BookmarkStorage } from "@/services/bookmarkStorage";
+import "./bookmark-page.scss";
 
 /**
  * 书签管理页面组件
@@ -26,9 +32,9 @@ import './bookmark-page.scss';
 export const BookmarkPage: React.FC = () => {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [bookmarkToDelete, setBookmarkToDelete] = useState<string>('');
+  const [bookmarkToDelete, setBookmarkToDelete] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [filterKeyword, setFilterKeyword] = useState('');
+  const [filterKeyword, setFilterKeyword] = useState("");
 
   /** 规范化的筛选关键词 */
   const normalizedFilterKeyword = useMemo(
@@ -43,7 +49,7 @@ export const BookmarkPage: React.FC = () => {
 
     return bookmarks.filter((bookmark) => {
       const domain = getDomainLabel(bookmark.url);
-      return [bookmark.text, bookmark.title || '', bookmark.url, domain].some(
+      return [bookmark.text, bookmark.title || "", bookmark.url, domain].some(
         (value) => value.toLowerCase().includes(keyword),
       );
     });
@@ -64,24 +70,24 @@ export const BookmarkPage: React.FC = () => {
       loadedBookmarks.sort((a, b) => b.timestamp - a.timestamp);
       setBookmarks(loadedBookmarks);
     } catch (error) {
-      maLogger.error('加载锚点失败:', error);
+      maLogger.error("加载锚点失败:", error);
     }
   }, []);
 
   /** 打开书签 */
   const openBookmark = useCallback((bookmark: Bookmark) => {
     if (!chrome.runtime) {
-      console.warn('chrome.runtime is not available in this environment');
+      console.warn("chrome.runtime is not available in this environment");
       return;
     }
     if (!bookmark.url) {
-      console.warn('bookmark.url is not available');
+      console.warn("bookmark.url is not available");
       return;
     }
     chrome.runtime.sendMessage({
-      type: 'OPEN_BOOKMARK',
+      type: "OPEN_BOOKMARK",
       payload: bookmark,
-      target: 'background',
+      target: "background",
     });
   }, []);
 
@@ -100,7 +106,7 @@ export const BookmarkPage: React.FC = () => {
       await loadBookmarks();
       setShowDeleteConfirm(false);
     } catch (error) {
-      maLogger.error('删除锚点失败:', error);
+      maLogger.error("删除锚点失败:", error);
     }
   }, [bookmarkToDelete, loadBookmarks]);
 
@@ -109,15 +115,15 @@ export const BookmarkPage: React.FC = () => {
     try {
       const bookmarksToExport = await BookmarkStorage.getBookmarks();
       const bookmarksData = JSON.stringify(bookmarksToExport, null, 2);
-      const blob = new Blob([bookmarksData], { type: 'application/json' });
+      const blob = new Blob([bookmarksData], { type: "application/json" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
       a.download = `bookmarks-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (error) {
-      maLogger.error('导出锚点失败:', error);
+      maLogger.error("导出锚点失败:", error);
     }
   }, []);
 
@@ -140,49 +146,58 @@ export const BookmarkPage: React.FC = () => {
   const parseBookmarks = useCallback((content: string): Bookmark[] => {
     const data = JSON.parse(content);
     if (!Array.isArray(data)) {
-      throw new Error('无效的锚点数据格式');
+      throw new Error("无效的锚点数据格式");
     }
     return data as Bookmark[];
   }, []);
 
   /** 保存导入的书签 */
-  const saveImportedBookmarks = useCallback(async (importedBookmarks: Bookmark[]): Promise<void> => {
-    for (const item of importedBookmarks) {
-      if (item.text && item.url) {
-        await BookmarkStorage.saveBookmark({ ...item });
+  const saveImportedBookmarks = useCallback(
+    async (importedBookmarks: Bookmark[]): Promise<void> => {
+      for (const item of importedBookmarks) {
+        if (item.text && item.url) {
+          await BookmarkStorage.saveBookmark({ ...item });
+        }
       }
-    }
-  }, []);
+    },
+    [],
+  );
 
   /** 导入书签 */
-  const importBookmarks = useCallback(async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const importBookmarks = useCallback(
+    async (event: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+      const file = event.target.files?.[0];
+      if (!file) return;
 
-    try {
-      const content = await readFileAsText(file);
-      const importedBookmarks = parseBookmarks(content);
-      await saveImportedBookmarks(importedBookmarks);
-      await loadBookmarks();
-      if (event.target) event.target.value = '';
-    } catch (error) {
-      maLogger.error('导入锚点失败:', error);
-    }
-  }, [readFileAsText, parseBookmarks, saveImportedBookmarks, loadBookmarks]);
+      try {
+        const content = await readFileAsText(file);
+        const importedBookmarks = parseBookmarks(content);
+        await saveImportedBookmarks(importedBookmarks);
+        await loadBookmarks();
+        if (event.target) event.target.value = "";
+      } catch (error) {
+        maLogger.error("导入锚点失败:", error);
+      }
+    },
+    [readFileAsText, parseBookmarks, saveImportedBookmarks, loadBookmarks],
+  );
 
   /** 截断 URL */
-  const truncateUrl = useCallback((url: string, maxLength: number = 40): string => {
-    if (url.length <= maxLength) return url;
-    return `${url.substring(0, maxLength)}...`;
-  }, []);
+  const truncateUrl = useCallback(
+    (url: string, maxLength: number = 40): string => {
+      if (url.length <= maxLength) return url;
+      return `${url.substring(0, maxLength)}...`;
+    },
+    [],
+  );
 
   /** 获取域名标签 */
   const getDomainLabel = useCallback((url: string): string => {
     try {
       const { hostname } = new URL(url);
-      return hostname || '未知站点';
+      return hostname || "未知站点";
     } catch {
-      return '未知站点';
+      return "未知站点";
     }
   }, []);
 
@@ -218,7 +233,10 @@ export const BookmarkPage: React.FC = () => {
     >
       <section className="filter-panel">
         <label className="filter-panel-input-shell">
-          <SearchOutlined className="filter-panel-icon" />
+          <SearchOutlined
+            className="filter-panel-icon"
+            style={{ fontSize: "16px" }}
+          />
           <input
             value={filterKeyword}
             onChange={(e) => setFilterKeyword(e.target.value)}
@@ -231,7 +249,7 @@ export const BookmarkPage: React.FC = () => {
               type="button"
               className="filter-panel-clear"
               title="清空筛选"
-              onClick={() => setFilterKeyword('')}
+              onClick={() => setFilterKeyword("")}
             >
               <CloseOutlined />
             </button>
@@ -284,7 +302,9 @@ export const BookmarkPage: React.FC = () => {
               <SearchOutlined />
             </div>
             <p className="empty-title">没有找到匹配的锚点</p>
-            <p className="empty-hint">换个关键词试试，或清空筛选条件查看全部锚点。</p>
+            <p className="empty-hint">
+              换个关键词试试，或清空筛选条件查看全部锚点。
+            </p>
           </div>
         )}
 
@@ -296,8 +316,11 @@ export const BookmarkPage: React.FC = () => {
 
             <div className="bookmark-meta-row">
               <div className="bookmark-meta">
-                <div className="bookmark-title" title={bookmark.title || '未命名页面'}>
-                  {bookmark.title || '未命名页面'}
+                <div
+                  className="bookmark-title"
+                  title={bookmark.title || "未命名页面"}
+                >
+                  {bookmark.title || "未命名页面"}
                 </div>
                 <div className="bookmark-url" title={bookmark.url}>
                   {truncateUrl(bookmark.url)}
@@ -323,8 +346,12 @@ export const BookmarkPage: React.FC = () => {
             </div>
 
             <div className="bookmark-footer">
-              <span className="bookmark-domain">{getDomainLabel(bookmark.url)}</span>
-              <span className="bookmark-date">{formatDate(bookmark.timestamp)}</span>
+              <span className="bookmark-domain">
+                {getDomainLabel(bookmark.url)}
+              </span>
+              <span className="bookmark-date">
+                {formatDate(bookmark.timestamp)}
+              </span>
             </div>
           </article>
         ))}

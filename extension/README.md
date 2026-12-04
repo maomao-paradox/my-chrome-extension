@@ -169,6 +169,7 @@ npx vitest run test/content-feature-manager.spec.ts
 - MVP 覆盖浮动球拖拽、光谱效果、文本工具、书签和图片 ZIP 下载五类探索行为。
 - Popup 新增“成就”入口；未解锁成就只展示模糊提示和范围进度，解锁后显示成就说明。
 - 成就事件由 `src/services/achievements/` 统一处理，支持跨组件去重、持久化和低动效环境。
+- Options 左侧面板改为「成就展厅」：一片可上下左右拖拽的无限刻章星海（虚拟滚动，仅渲染可视区），明日方舟蚀刻章风格的正六边形徽章以蜂窝密铺排列（奇数行错开半幅、行高上移咬合、全方向间距一致），原点附近为真实成就（已解锁金色镀层）与示例蚀刻章素材，其余为「未铭之章」占位，点击徽章查看铭文详情。
 
 ### 文本选择增强
 
@@ -349,6 +350,110 @@ d. 规则按站点域名匹配，避免不同站点使用相同选择器时互�
 e. Options 页面左上角「广告拦截」面板按站点展示全部规则，支持编辑选择器、拦截效果、替换内容以及删除规则
 f. 影响文件：`src/modules/adBlocker/{rules-storage,adBlocker,early,index,App}.ts(x)`、`src/service-worker/background/context-menu.ts`、`src/pages/options/views/AdBlockRulesView.tsx`、`src/pages/options/{App.tsx,layout/PanelNav.tsx,views/starshipModules.ts}`、`src/pages/popup/{App.tsx,composables/usePluginManager.ts}`
 g. 相关单测：`test/react-adblock-rules.spec.ts`
+
+### Options 成就展厅（蚀刻章）
+
+2026-12-04
+
+修改
+
+- Options 左侧「舰体设置」面板替换为「成就展厅」，原 ExtensionSettings 视图不再挂载（文件保留，仅移除引用）
+
+a. 新增 `src/pages/options/views/AchievementsView.tsx`：订阅统一成就服务，渲染正六边形刻章网格，面板内部独立滚动，不撑破 `module-shell__body`
+b. 徽章样式参考明日方舟蚀刻章：`clip-path` 正六边形 + 金属蚀刻质感，已解锁为金色镀层（含扫光动效），未解锁为灰钢素胚并叠加锁图标与进度条
+c. 顶部汇总「已镀 X / 共 Y 枚刻章」与总进度条；点击任一徽章在底部展开铭文详情（名称、稀有度、来源、描述、提示）
+d. 同步更新左侧模块元信息（`starshipModules.ts`：glyph/ACH、标题「成就展厅」、code「Engraved Hall」）与面板遥测（`PanelNav.tsx`：改为读取 `kria-nove:achievements:v1` 展示已镀刻章数）
+e. 影响文件：`src/pages/options/views/AchievementsView.tsx`、`src/pages/options/views/achievement-view.scss`、`src/pages/options/{App.tsx,layout/PanelNav.tsx,views/starshipModules.ts}`
+f. 相关单测：`test/react-achievements-view.spec.tsx`
+
+### Options 成就展厅进阶为无限虚拟画布
+
+2026-12-04
+
+修改
+
+- 成就展厅由静态网格升级为无边界的「刻章星海」：可上下左右拖拽 / 滚轮平移，并采用虚拟滚动保证性能
+
+a. 新增纯函数层 `src/pages/options/views/achievementCanvas.ts`：网格常量、可见范围计算（`computeVisibleRange`，世界无边界）、cell 内容映射（原点 row=0 前 N 列为真实成就，其余均为「未铭之章」占位，按坐标哈希稳定取图标）
+b. 重写 `AchievementsView.tsx` 为虚拟画布：相机偏移驱动渲染，仅生成可视区 + 1 圈缓冲的刻章（800×600 视口约 60~80 枚），用 `translate3d` 绝对定位 + `will-change` 走 GPU 合成
+c. 交互：Pointer Events 统一拖拽（`setPointerCapture` + `touch-action: none`），松手带惯性衰减；空闲 1.8s 后自动缓慢漂移，交互时自动暂停（`autoPan` 开关可控）；滚轮纵向平移、Shift+滚轮横向
+d. HUD 改为左上玻璃浮层（统计 + 进度 + 操作提示），不占画布空间；背景星点层随相机 0.15 倍视差营造纵深
+e. 影响文件：`src/pages/options/views/{achievementCanvas.ts,AchievementsView.tsx,achievement-view.scss}`
+f. 相关单测：`test/react-achievements-canvas.spec.ts`（15 例：可见范围/虚拟渲染数量上限/远处不渲染/真实章锚定/哈希稳定/初始居中）、`test/react-achievements-view.spec.tsx`（5 例：画布渲染/数量有限/远处不进 DOM/详情切换/镀层态联动）
+
+### Options 成就展厅接入示例蚀刻章素材
+
+2026-12-04
+
+新增
+
+- 把两张示例蚀刻章 PNG 接入成就展厅画布，紧邻真实成就右侧陈列（常驻镀层）
+
+a. 复制 `public/imgs/蚀刻章_"与灾异同行"_镀层.png`、`蚀刻章_"L2＆C3".png` 到 `src/assets/achievements/`（ASCII 重命名为 `badge-zaiyi-plated.png` / `badge-l2c3.png`，原文件保留），用 `import` 由 Vite 解析为稳定 URL，避免中文弯引号/全角符号在 URL 中脆弱
+b. `achievementCanvas.ts` 新增 `IMAGE_ANCHOR`（key `0-5` / `0-6`）与 `BadgeCell.image` 字段；图片章视为已解锁的真实章，常驻镀层
+c. `AchievementsView.tsx` 的 `EngravedBadge` 新增 `cell.image` 分支：渲染 `<img>` 填满六边形，覆盖默认圆盘/图标/进度/闪光内容
+d. `achievement-view.scss` 新增 `.engraved-badge__image`（`position:absolute; inset:0; object-fit:contain; pointer-events:none` + drop-shadow）
+e. 单测：`react-achievements-canvas.spec.ts` 校验 col=5/6 返回 `image` 且 `unlocked:true`；`react-achievements-view.spec.tsx` 镀层断言适配图片章常驻镀层（计数递增而非全局为零）
+
+### Options 成就展厅升级为蜂窝密铺
+
+2026-12-04
+
+修改
+
+- 刻章布局由直角网格改为正六边形蜂窝密铺：奇数行错开半个宽度、行高上移咬合，全方向间距一致
+
+a. `achievementCanvas.ts` 几何常量收敛为单一事实来源：`BADGE_H = BADGE_W·2/√3`（正六边形）、`HEX_GAP=12`、`CELL_W = BADGE_W + HEX_GAP`、`CELL_H = BADGE_H·0.75 + HEX_GAP`、`ROW_OFFSET_X = CELL_W/2`；新增 `cellOrigin()` 统一计算 cell 中心坐标（奇数行右移半节距，负行号按奇偶对称错位）
+b. `getCellBadge` 三个分支（真实/图片/占位）均改用 `cellOrigin`，消除散落的 `col*CELL_W` / `row*CELL_H` 硬编码
+c. `AchievementsView.tsx` 改为按六边形中心定位（`screenX = cell.x - camX - BADGE_W/2`），`initialCameraForViewport` 按中心对准视口中心
+d. `achievement-view.scss`：`.engraved-badge` 宽 132 与六边形对齐；`.engraved-badge__hex` 改为 `aspect-ratio: 1.732/2` 正六边形；章名/副标在密铺下默认透明，悬停/聚焦/选中时浮现（避免与下一行咬合区重叠）并提升 `z-index`
+e. 单测：`react-achievements-canvas.spec.ts` 可见范围/上限断言改为由常量推导的不变式，新增「蜂窝密铺几何不变式」组（正六边形比例/节距/奇偶错位/负行对称/中心距/咬合），共 21 例全过；`react-achievements-view.spec.tsx` 5 例全过
+f. 影响文件：`src/pages/options/views/{achievementCanvas.ts,AchievementsView.tsx,achievement-view.scss}` + `test/react-achievements-{canvas,view}.spec.*`
+
+### Options 成就展厅：修复拖拽惯性反向 + 刻章间距放大为 3 倍
+
+2026-12-04
+
+修改
+
+- 修复甩动后惯性滑行方向与拖拽相反的问题；刻章之间的一致间距由 12px 放大为 36px（3 倍）
+
+a. 根因：渲染规则为 `screenX = worldX - camX`（相机左移→内容右移），拖拽满足 `Δcam = -Δpointer`，但惯性帧误用了 `cam += vx·dt`（`vx` 为指针速度，正=右移），导致符号相反
+b. 抽取纯函数 `inertiaCameraDelta(vx, vy, dt)` 作为惯性符号的唯一来源，返回 `{ x: -vx·dt, y: -vy·dt }`，与拖拽共用同一不变式 `Δcam = -Δpointer`；`AchievementsView.tsx` 的 rAF 惯性循环改为调用该函数，消除散落改号
+c. 间距：`achievementCanvas.ts` 的 `HEX_GAP` 由 12 改为 36；`CELL_W / CELL_H / ROW_OFFSET_X` 均从 `HEX_GAP` 推导，全局间距一次性放大 3 倍且水平/垂直/斜向保持一致
+d. 单测：`react-achievements-canvas.spec.ts` 新增「惯性方向不变式」组 4 例（向右/左/下甩的相机位移符号与大小），连同几何不变式共 25 例全过；`react-achievements-view.spec.tsx` 5 例全过
+e. 影响文件：`src/pages/options/views/{achievementCanvas.ts,AchievementsView.tsx}` + `test/react-achievements-canvas.spec.ts`
+
+### Options 成就展厅：拖动加入贝塞尔曲线平滑跟随
+
+2026-12-04
+
+新增
+
+- 拖拽/惯性/滚轮的相机位移在渲染层沿三次贝塞尔曲线平滑逼近物理目标，拖动手感变顺滑，且落点与无平滑时完全一致（保形）
+
+a. `achievementCanvas.ts` 新增 `cubicBezierEasing(x1,y1,x2,y2)` 纯函数（与 CSS `cubic-bezier` 兼容，牛顿迭代反解参数、失败回退二分，稳定单调），并导出预设 `SMOOTH_EASE = cubicBezierEasing(0.22,1,0.36,1)`（ease-out 快起慢停）与时间常数 `SMOOTH_TAU = 110ms`
+b. 新增 `smoothApproach(current, target, dt, tau, ease)`：用 `1 - exp(-dt/tau)` 做帧率无关的推进比例，再经贝塞尔缓动重塑，只改渲染逼近过程、不改动物理目标，保证不超调、终点收敛
+c. `AchievementsView.tsx` 引入「物理目标相机」`targetCamRef` 与「渲染相机」`camRef` 分离：`updateCamera`/惯性/滚轮只写物理目标，rAF 循环每帧用 `smoothApproach` 把渲染相机向目标逼近；位移变化小于 0.01px 时停止 setState（避免空闲重渲染）并对齐 ref
+d. 新增 `smooth` prop（默认 `true`），测试可传 `false` 关闭平滑以做精确断言；pointerdown 时物理目标对齐到当前渲染位置，消除平滑残差导致的起跳
+e. 单测：`react-achievements-canvas.spec.ts` 新增「贝塞尔缓动」组 4 例（端点固定/越界钳制/线性恒等/ease-out 中段 y>x 且单调）与「平滑逼近」组 5 例（已收敛直接返回/不超调/反向逼近/帧率无关/tau 越小越紧），画布共 34 例 + 视图 5 例全过
+f. 影响文件：`src/pages/options/views/{achievementCanvas.ts,AchievementsView.tsx}` + `test/react-achievements-canvas.spec.ts`
+
+### Options 成就展厅：立即模式图层平移根治卡顿 + 刻章悬停放大
+
+2026-12-04
+
+修改
+
+- 拖动卡顿根因修复（每帧 0 次 React 重渲染）；刻章悬停在亮度变化基础上新增放大效果
+
+a. 根因：原实现每帧 `setCamera` → `buildVisibleCells` 重算 + 约 60 个 `memo` 刻章因 `camX/camY` 变化全部重渲染（memo 拦不住），60fps 下每秒约 3600 次渲染
+b. 改为「立即模式图层平移」：所有刻章放进 `.achievements-canvas__layer` 容器，位置恒定在世界坐标（`left/top`，不再每帧改 `transform`）；相机移动时 rAF 循环只写 **`layer.style.transform` 一个 DOM 属性**（GPU 合成层），每帧 0 次组件重渲染
+c. 虚拟列表刷新节流：仅当相机相对上次 React 渲染移动超过半个 cell（`CELL_W/2` 或 `CELL_H/2`）时才 `setCamera` 重建可见刻章列表，避免每帧重建节点
+d. 星点视差层同样改为 rAF 直接写 `starsRef` transform，移出 React 渲染路径
+e. 悬停放大：`.engraved-badge` 腾出 `transform`（定位改由 `left/top`）后，`hover/focus-within/is-selected` 新增 `transform: scale(1.08)` 并加 `transition: transform 0.2s ease`，与原 `brightness(1.15)` 叠加，`transform-origin: center` 保证居中缩放
+f. 零视觉回归：保留全部现有视觉（六边形 clip-path、镀层渐变、扫光动画、PNG 图片章、文字浮现、可访问性），仅改渲染驱动方式；类型检查改动文件零错误，画布 34 例 + 视图 5 例单测全过，`npm run build` 成功
+g. 影响文件：`src/pages/options/views/{AchievementsView.tsx,achievement-view.scss}`
 
 ## License
 

@@ -673,7 +673,7 @@ export const SettingPage: FC<{}> = () => {
             onClick={saveAllConfigs}
           >
             <span className="primary-btn__icon">
-              <CheckCircleOutlined />
+              <CheckCircleOutlined style={{ fontSize: "16px" }} />
             </span>
             <span className="primary-btn__copy">
               <strong>{saveButtonTitle()}</strong>

@@ -23,7 +23,7 @@ import {
   type TOTPCode,
 } from "@/services/api/totp-api";
 import "./totp-token-page.scss";
-import ClockSvg from "@/assets/icons/clock.svg?url";
+import { ReloadOutlined } from "@ant-design/icons";
 
 /**
  * 表单数据类型
@@ -409,7 +409,7 @@ export const TOTPTokenPage: React.FC = () => {
           disabled={isLoading}
           onClick={refreshAll}
         >
-          <img src={ClockSvg} alt="刷新" style={{ color: "#ffffff" }} />
+          <ReloadOutlined style={{ fontSize: "16px" }} alt="刷新" />
         </button>
       }
     >

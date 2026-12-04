@@ -24,7 +24,6 @@ import PanelNav, {
 import { STARSHIP_MODULES, StarshipPanelId } from "./views/starshipModules";
 import Static404 from "@/components/Static404";
 import ContentScriptDomainConfig from "./views/ContentScriptDomainConfig";
-import ExtensionSettings from "./views/ExtensionSettings";
 import ErrorMonitorConfig from "./views/ErrorMonitorConfig";
 import BrowserVarView from "./views/BrowserVarView";
 import AdBlockRulesView from "./views/AdBlockRulesView";
@@ -33,13 +32,14 @@ import KnowledgeGraphView from "./views/KnowledgeGraphView";
 import MemoryManagerView from "./views/MemoryManagerView";
 import UserOption from "./views/UserOption";
 import McpToolsView from "./views/McpToolsView";
+import AchievementsView from "./views/AchievementsView";
 import "./views/options-views.scss";
+import "./views/achievement-view.scss";
 
 // 懒加载组件
 const HeroSection = lazy(() => import("./views/HeroSection"));
 // const ContentScriptDomainConfig = lazy(() => import('@/pages/options/views/ContentScriptDomainConfig'));
 // const UserOption = lazy(() => import('@/pages/options/views/UserOption'));
-// const ExtensionSettings = lazy(() => import('@/pages/options/views/ExtensionSettings'));
 // const ErrorMonitorConfig = lazy(() => import('@/pages/options/views/ErrorMonitorConfig'));
 // const BrowserVarView = lazy(() => import('@/pages/options/views/BrowserVarView'));
 // const XHRuleOption = lazy(() => import('@/pages/options/views/XHRuleOption'));
@@ -63,7 +63,7 @@ const componentMap: Record<
   top: ErrorMonitorConfig,
   "top-left": AdBlockRulesView,
   "top-right": MemoryManagerView,
-  left: ExtensionSettings,
+  left: AchievementsView,
   right: McpToolsView,
   bottom: ContentScriptDomainConfig,
   "bottom-left": KnowledgeGraphView,

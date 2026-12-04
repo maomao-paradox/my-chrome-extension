@@ -25,7 +25,6 @@ import {
   type StarshipModuleState,
 } from "../views/starshipModules";
 import {
-  normalizeOptionsPerformanceLevel,
   useOptionsPerformance,
 } from "../composables/useOptionsPerformance";
 import {
@@ -35,6 +34,8 @@ import {
   isEditableTarget,
 } from "./panel-coordinates";
 import { readRules } from "@/modules/adBlocker/rules-storage";
+import { ACHIEVEMENT_DEFINITIONS } from "@/services/achievements/catalog";
+import { ACHIEVEMENTS_STORAGE_KEY } from "@/services/achievements/service";
 
 // 样式
 import "./style.scss";
@@ -468,36 +469,29 @@ const PanelNavShell: React.FC<PanelNavShellProps> = ({
         ? await chrome.storage.local.get([
             "userInfo",
             "domainConfigs",
-            "extensionSettings",
-            "themeColor",
-            "language",
             "errorMonitorConfig",
+            ACHIEVEMENTS_STORAGE_KEY,
           ])
         : {};
 
-      const extensionSettings = (snapshot.extensionSettings || {}) as Record<
-        string,
-        unknown
-      >;
-      const themeColor =
-        typeof snapshot.themeColor === "string"
-          ? snapshot.themeColor
-          : "#409EFF";
-      const language =
-        typeof snapshot.language === "string"
-          ? snapshot.language
-          : navigator.language || "zh-CN";
-      const debugMode = Boolean(extensionSettings.debugMode);
-      const autoUpdate = extensionSettings.autoCheckUpdate !== false;
-      const performanceMode = normalizeOptionsPerformanceLevel(
-        extensionSettings.performanceMode,
-      );
+      // 左侧面板已替换为成就展厅：统计已镀刻章数 / 总数
+      const achievementsData = (snapshot[ACHIEVEMENTS_STORAGE_KEY] || {}) as {
+        state?: { unlocked?: Record<string, { unlockedAt?: number } | boolean> };
+      };
+      const unlockedSet = achievementsData.state?.unlocked || {};
+      const totalBadges = ACHIEVEMENT_DEFINITIONS.length;
+      const platedCount = ACHIEVEMENT_DEFINITIONS.filter(
+        (def) => Boolean(unlockedSet[def.id]),
+      ).length;
 
       next.left = {
-        status: debugMode ? StarshipStatus.Warning : StarshipStatus.Online,
-        metric: autoUpdate ? "AUTO" : "MANUAL",
-        headline: debugMode ? "调试模式已开启" : "基础设置稳定",
-        detail: `主题 ${themeColor.toUpperCase()} / 语言 ${language.toUpperCase()} / 性能 ${performanceMode.toUpperCase()}`,
+        status: platedCount > 0 ? StarshipStatus.Standby : StarshipStatus.Warning,
+        metric: String(platedCount).padStart(2, "0"),
+        headline: `已镀 ${platedCount} / ${totalBadges} 枚刻章`,
+        detail:
+          platedCount >= totalBadges
+            ? "全部蚀刻章已解锁"
+            : "继续使用舰体功能以解锁更多刻章",
       };
 
       next.right = {
