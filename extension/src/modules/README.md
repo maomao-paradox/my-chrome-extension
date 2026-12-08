@@ -1,12 +1,12 @@
 // 应用目录
 
-## textSelectionToolbar
+## hovermenu
 
-- 文本翻译使用当前页面 `hostname` 生成独立的 AI session role，例如 `translator_example.com`。
-- 不同域名的翻译上下文互相隔离，避免跨站点翻译历史污染当前页面的解释结果。
-- 启用后会在可见、可编辑且带 `placeholder` 的 `textarea` 右上角显示 AI 小圆点；点击小圆点后调用 textarea AI 填入能力，并在生成、成功或失败时更新小圆点状态。
-- textarea AI 会在流式响应到达时增量写入内容，完整响应结束后再做一次最终规范化处理。
-- 可通过 `textSelectionToolbar.options.textareaAI = false` 关闭 textarea AI 小圆点，保留原文本选择工具栏能力。
+- 文本选择工具已合并到侧边栏的右键拖拽轮盘。选中文字后，按住右键拖动，进入「文本工具」可使用复制、评论、搜索、翻译、收藏和替换；选区不再自动弹出独立工具条。
+- 文本翻译按当前页面 `hostname` 隔离 AI 会话，例如 `translator_example.com`；`textarea` 的 AI 小圆点仍作为独立能力保留。
+- `UPDATE_TOOLBAR_TOOLS` 调用 `hovermenu.updateTextTools(tools)`，不会覆盖 `UPDATE_SIDEBAR_TOOLS` 管理的普通侧边工具。
+- `VITE_APP_DOMAIN` 和 `appConfig` 统一使用 `hovermenu`，运行时标识为 `__APP_HOVERMENU`。旧环境值 `sidebarTools` 会映射到新名称；存储优先读取新键，缺失时沿用旧键的开关和选项，设置页只保存新键。
+- `textSelectionToolbar`、`floatingball`、`menu` 不再注册或打包；未设置轮盘主题色时仍可沿用旧 `textSelectionToolbar` 的主题色。
 
 ## popup
 

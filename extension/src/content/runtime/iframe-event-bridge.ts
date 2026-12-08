@@ -26,13 +26,6 @@ const mouseEvents: MouseEventName[] = [
 ];
 
 const keyboardEvents: KeyboardEventName[] = ['keydown', 'keyup', 'keypress'];
-const formSelectors = [
-  'textarea',
-  'input[type="text"]',
-  'input[type="search"]',
-  'input[type="url"]',
-  'input[type="email"]'
-];
 
 const getFrameElement = (ctx: Window): HTMLIFrameElement | null => {
   try {
@@ -96,126 +89,6 @@ const installKeyboardBridge = (ctx: Window): void => {
   });
 };
 
-const postSelectionRect = (
-  ctx: Window,
-  text: string,
-  rect: DOMRect,
-  frameElement: HTMLIFrameElement
-): void => {
-  const frameRect = frameElement.getBoundingClientRect();
-
-  postToParent(ctx, {
-    type: 'iframe:event',
-    eventType: 'selectionchange',
-    text,
-    selectionRect: {
-      left: rect.left + frameRect.left,
-      top: rect.top + frameRect.top,
-      right: rect.right + frameRect.left,
-      bottom: rect.bottom + frameRect.top,
-      width: rect.width,
-      height: rect.height
-    }
-  });
-};
-
-const installDocumentSelectionBridge = (ctx: Window): void => {
-  document.addEventListener('selectionchange', () => {
-    const selection = window.getSelection();
-    const frameElement = getFrameElement(ctx);
-
-    if (!selection || selection.isCollapsed || selection.rangeCount === 0 || !frameElement) {
-      return;
-    }
-
-    const text = selection.toString().trim();
-    if (!text) {
-      return;
-    }
-
-    postSelectionRect(ctx, text, selection.getRangeAt(0).getBoundingClientRect(), frameElement);
-  });
-};
-
-const addFormSelectionListener = (ctx: Window, element: Element): void => {
-  const handleSelection = (event: Event): void => {
-    const target = event.target as HTMLTextAreaElement | HTMLInputElement | null;
-    const frameElement = getFrameElement(ctx);
-
-    if (!target || !frameElement || target.selectionStart === null || target.selectionEnd === null) {
-      return;
-    }
-
-    if (target.selectionStart === target.selectionEnd) {
-      return;
-    }
-
-    const selectedText = target.value.substring(target.selectionStart, target.selectionEnd).trim();
-    if (!selectedText) {
-      return;
-    }
-
-    postSelectionRect(ctx, selectedText, target.getBoundingClientRect(), frameElement);
-  };
-
-  element.addEventListener('select', handleSelection);
-  element.addEventListener('input', handleSelection);
-};
-
-const installFormSelectionBridge = (ctx: Window): void => {
-  const bindExistingElements = (): void => {
-    formSelectors.forEach((selector) => {
-      document.querySelectorAll(selector).forEach((element) => {
-        addFormSelectionListener(ctx, element);
-      });
-    });
-  };
-
-  const observeNewElements = (): void => {
-    if (!document.body) {
-      return;
-    }
-
-    const observer = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
-        mutation.addedNodes.forEach((node) => {
-          if (node.nodeType !== Node.ELEMENT_NODE) {
-            return;
-          }
-
-          const element = node as Element;
-          if (formSelectors.some((selector) => element.matches(selector))) {
-            addFormSelectionListener(ctx, element);
-          }
-
-          formSelectors.forEach((selector) => {
-            element.querySelectorAll(selector).forEach((child) => {
-              addFormSelectionListener(ctx, child);
-            });
-          });
-        });
-      });
-    });
-
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true
-    });
-  };
-
-  const install = (): void => {
-    bindExistingElements();
-    observeNewElements();
-  };
-
-  if (document.readyState === 'loading' && !document.body) {
-    document.addEventListener('DOMContentLoaded', install, { once: true });
-    return;
-  }
-
-  install();
-};
-
 export const installIframeEventBridge = (ctx: Window = window): void => {
   if (ctx.self === ctx.top) {
     return;
@@ -223,8 +96,6 @@ export const installIframeEventBridge = (ctx: Window = window): void => {
 
   installMouseBridge(ctx);
   installKeyboardBridge(ctx);
-  installDocumentSelectionBridge(ctx);
-  installFormSelectionBridge(ctx);
 };
 
 export const installTopFrameEventBridge = (ctx: AppContext): void => {
@@ -299,17 +170,6 @@ export const installTopFrameEventBridge = (ctx: AppContext): void => {
         return;
       }
 
-      if (eventType === 'selectionchange' && event.data.text) {
-        ctx.dispatchEvent(new CustomEvent('iframe-selectionchange', {
-          detail: {
-            text: event.data.text,
-            selectionRect: event.data.selectionRect
-          },
-          bubbles: true,
-          cancelable: true,
-          composed: true
-        }));
-      }
       return;
     }
 

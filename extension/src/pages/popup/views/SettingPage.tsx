@@ -625,30 +625,27 @@ export const SettingPage: FC<{}> = () => {
                     checked={Boolean((app as any).enabled)}
                     onChange={(checked) => handlePluginToggle(key, checked)}
                   >
-                    {(app as any).type === "toolbar" &&
-                      (app as any).options && (
-                        <div className="color-picker-wrapper">
-                          <input
-                            type="color"
-                            className="color-picker"
-                            value={(app as any).options.brandColor}
-                            aria-label="选择品牌颜色"
-                            onChange={(e) => {
-                              setPluginConfigs((prev: any) => ({
-                                ...prev,
-                                [key]: {
-                                  ...prev[key],
-                                  options: {
-                                    ...prev[key].options,
-                                    brandColor: e.target.value,
-                                  },
-                                },
-                              }));
-                            }}
-                          />
-                          <span>{(app as any).options.brandColor}</span>
-                        </div>
-                      )}
+                    {key === "hovermenu" && app.options && (
+                      <div className="color-picker-wrapper">
+                        <input
+                          type="color"
+                          className="color-picker"
+                          value={app.options.brandColor}
+                          aria-label="选择侧边栏主题色"
+                          onChange={(event) => {
+                            const brandColor = event.currentTarget.value;
+                            setPluginConfigs((prev) => ({
+                              ...prev,
+                              [key]: {
+                                ...prev[key],
+                                options: { ...prev[key].options, brandColor },
+                              },
+                            }));
+                          }}
+                        />
+                        <span>{app.options.brandColor}</span>
+                      </div>
+                    )}
                   </MASwitch>
                 </div>
               ))

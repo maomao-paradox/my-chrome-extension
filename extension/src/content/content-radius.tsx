@@ -18,7 +18,7 @@ import {
 } from "@/document-api";
 import { waitForSelector } from "await-element";
 import { Tool } from "@/types";
-import messenger from "@/message";
+import { updateSidebarTools } from "@/content/runtime/sidebar-tools";
 import { requestAI } from "@/service-worker/deepseek/ai-request";
 import { createContentFeatureRegistry } from "./runtime/content-feature-manager";
 import lmaskStyles from "@/assets/styles/lmask.scss?inline";
@@ -273,28 +273,17 @@ export default (ctx: AppContext, config = {}) => {
     { restartOnRouteChange: true },
   );
 
-  const updateSidebar = async (tools: Tool[]) => {
-    // 侧边栏配置
+  /**
+   * 更新侧边栏工具列表（标识解析、同帧调用、等待就绪统一由 sidebar-tools 处理）
+   */
+  const updateSidebar = async (tools: Tool[]): Promise<void> => {
     try {
-      // 只在主页面更新侧边栏，避免iframe中重复创建
-      if (ctx.self === ctx.top) {
-        const sideBarInstance: any = ctx.gmod("__MODULE_SIDEBAR");
-
-        // 如果sidebar实例不存在，尝试获取sidebar模块并加载
-        if (!sideBarInstance) {
-          // 使用封装好的messenger发送消息给content/index.ts
-          messenger.ext.send({
-            type: "UPDATE_SIDEBAR_TOOLS",
-            payload: { tools },
-            target: "content",
-          });
-        } else {
-          // 如果sidebar实例存在，直接调用updateTools
-          sideBarInstance.updateTools(tools);
-        }
+      const updated = await updateSidebarTools(ctx, tools);
+      if (!updated) {
+        maLogger.warn("侧边栏模块尚未就绪，本次工具更新已跳过");
       }
     } catch (error) {
-      maLogger.error("发送侧边栏工具更新请求失败: ", error);
+      maLogger.error("更新侧边栏工具失败: ", error);
     }
   };
 

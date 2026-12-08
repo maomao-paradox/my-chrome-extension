@@ -14,7 +14,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import React from "react";
 import { render, fireEvent, cleanup } from "@testing-library/react";
-import MikuChatWindow from "@/modules/sidebar/MikuChatWindow";
+import MikuChatWindow from "@/modules/sidebarChat/MikuChatWindow";
 
 afterEach(() => {
   cleanup();

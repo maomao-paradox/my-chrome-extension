@@ -22,6 +22,8 @@ export const XhrApp: React.FC = () => {
     deleteRule,
     clearAllRules,
     toggleXhrPatch,
+    isDebugEnabled,
+    toggleDebugMode,
     currentRule,
     isEditing,
     showRuleDialog,
@@ -84,10 +86,12 @@ export const XhrApp: React.FC = () => {
         isXhrPatched={isXhrPatched}
         isLoading={isLoading}
         rulesCount={rules.length}
+        isDebugEnabled={isDebugEnabled}
         onRefresh={() => void refreshRules()}
         onAddRule={addNewRule}
         onClearAll={handleClearAllRules}
         onToggle={() => void toggleXhrPatch()}
+        onToggleDebug={() => void toggleDebugMode()}
       />
 
       <RuleList

@@ -109,7 +109,7 @@ export const createMessageHandlers = (
     const { tools } = data;
     try {
       // maLogger.log("接收到侧边栏工具更新请求:", tools);
-      const updated = await moduleManager.updateModuleTools("sidebar", tools);
+      const updated = await moduleManager.updateModuleTools("hovermenu", tools);
       sendResponse(
         updated
           ? { success: true, msg: "侧边栏工具已更新" }
@@ -128,21 +128,21 @@ export const createMessageHandlers = (
   UPDATE_TOOLBAR_TOOLS: async (data, sendResponse) => {
     const { tools } = data;
     try {
-      // maLogger.log("接收到文字工具更新请求:", tools);
-      const updated = await moduleManager.updateModuleTools(
-        "textSelectionToolbar",
-        tools,
-      );
-      sendResponse(
-        updated
-          ? { success: true, msg: "文字工具已更新" }
-          : { success: false, msg: "文字工具模块未正确加载或缺少更新方法" },
-      );
+      const hovermenu = await moduleManager.getOrLoadModule("hovermenu");
+      if (typeof hovermenu?.updateTextTools !== "function") {
+        sendResponse({
+          success: false,
+          msg: "侧边栏模块未正确加载或缺少文本工具更新方法",
+        });
+      } else {
+        hovermenu.updateTextTools(tools);
+        sendResponse({ success: true, msg: "文本工具已更新" });
+      }
     } catch (error) {
-      maLogger.error("更新文字工具失败:", error);
+      maLogger.error("更新文本工具失败:", error);
       sendResponse({
         success: false,
-        msg: "更新文字工具失败: " + (error as Error).message,
+        msg: "更新文本工具失败: " + (error as Error).message,
       });
     }
     return true;

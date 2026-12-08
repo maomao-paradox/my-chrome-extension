@@ -31,9 +31,14 @@ const pages: PageLink[] = [
     path: "sidebar.html",
   },
   {
-    title: "开发者工具",
+    title: "开发者工具-Agent",
     description: "扩展提供的 DevTools 页面。",
-    path: "devtools.html",
+    path: "devtools/agent.html",
+  },
+  {
+    title: "开发者工具-XHR",
+    description: "扩展提供的 DevTools 页面。",
+    path: "devtools/xhr.html",
   },
 ];
 

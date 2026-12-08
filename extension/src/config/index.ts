@@ -7,7 +7,7 @@
  * @date 2026-02-05T02:38:01.693Z
  */
 
-import { defaultModuleConfigs } from "@/modules";
+import { resolveAppDomains } from "@/modules";
 import { getAssetsAbstractPath } from "@/utils";
 import { ModuleOption } from "@/document-api/esm-module-loader";
 
@@ -44,14 +44,7 @@ export const contentModules: Map<string, ModuleOption> = contentDomains.reduce(
   new Map(),
 );
 
-const configuredAppDomains = import.meta.env.VITE_APP_DOMAIN?.split(",") || [
-  ...Object.keys(defaultModuleConfigs),
-];
-
-// 广告拦截器需要在页面初始化时加载，不能因自定义 VITE_APP_DOMAIN 而漏打包。
-export const appDomains = Array.from(
-  new Set([...configuredAppDomains, "adBlocker"]),
-);
+export const appDomains = resolveAppDomains(import.meta.env.VITE_APP_DOMAIN);
 
 export const appModules = appDomains.reduce(
   (acc: Map<string, ModuleOption>, domain: string) =>

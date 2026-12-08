@@ -117,11 +117,15 @@ export type XhrResponse = {
   response: any;
 };
 
+/** 调试日志开关在 localStorage 中的存储键（页面脚本与 DevTools 面板共用同一契约） */
+export const XHR_DEBUG_STORAGE_KEY = "XHR_DEBUG";
+
 // 定义配置对象接口以支持类型安全
 export interface XHR_PATCH_CONFIG {
   rules: XhrRulesMap;
   isPatched: boolean; // 是否已应用补丁
   isEnabled: boolean; // 是否启用，逻辑开关
+  openDebug: boolean; // 是否打印调试日志
   originalXHR: typeof XMLHttpRequest;
   updateRules: (newRules: XhrRulesMap) => void;
   clearRules: () => void;
@@ -129,6 +133,7 @@ export interface XHR_PATCH_CONFIG {
   resetPatch: () => void;
   getStatus: () => Record<string, boolean>;
   toggleEnabled: (enable: boolean) => void;
+  setDebugEnabled: (enable: boolean) => boolean;
   getCurrentRules: () => XhrRulesMap;
   loadRulesFromStorage?: () => void;
   saveRulesToStorage?: () => void;

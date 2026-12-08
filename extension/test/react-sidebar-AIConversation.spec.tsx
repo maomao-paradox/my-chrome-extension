@@ -28,7 +28,7 @@ import {
 } from "@testing-library/react";
 import AIConversation, {
   splitIntoConsecutiveMessages,
-} from "@/modules/sidebar/components/AIConversation";
+} from "@/modules/sidebarChat/components/AIConversation";
 
 /* ------------------------------------------------------------------ *
  * mock @/services/memory：提供可控的 listByCategory 数据

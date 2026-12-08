@@ -1,0 +1,142 @@
+/**
+ * RadialSubMenu 样式 - 扇形二级菜单
+ *
+ * 与 dock 保持同一套视觉：圆形图标、颜色取 --c、白色图标。
+ * 无全屏遮罩，容器 pointer-events: none，只有图标本身可交互。
+ */
+
+$item-size: 44px;
+$anim: 220ms;
+$ease: cubic-bezier(0.22, 1, 0.36, 1);
+$preview-width: 216px;
+
+.radial-sub-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  /* 容器铺满视口但不拦截点击，避免变成隐式遮罩 */
+  pointer-events: none;
+}
+
+.radial-sub-menu-item {
+  position: absolute;
+  left: var(--radial-x, 0);
+  top: var(--radial-y, 0);
+  width: $item-size;
+  height: $item-size;
+  margin: calc($item-size / -2) 0 0 calc($item-size / -2);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c, #409eff);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  /* 收起点位于圆心；展开后沿弧线外移，图标用反向旋转保持正立 */
+  transform: rotate(var(--item-angle, 0deg)) translateX(0)
+    rotate(calc(-1 * var(--item-angle, 0deg))) scale(0.6);
+  transition:
+    transform $anim $ease,
+    opacity $anim $ease,
+    box-shadow 0.2s ease;
+  transition-delay: calc(var(--item-index, 0) * 30ms);
+
+  &:hover,
+  &.is-active {
+    box-shadow:
+      0 6px 18px rgba(0, 0, 0, 0.35),
+      0 0 0 3px rgba(255, 255, 255, 0.35);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.radial-sub-menu.is-open .radial-sub-menu-item {
+  opacity: 1;
+  transform: rotate(var(--item-angle, 0deg))
+    translateX(calc(-1 * var(--radial-radius, 120px)))
+    rotate(calc(-1 * var(--item-angle, 0deg))) scale(1);
+}
+
+/* 悬停/聚焦预览卡：贴在扇形左侧，垂直跟随当前项 */
+.radial-sub-menu-preview {
+  position: absolute;
+  left: max(
+    16px,
+    calc(var(--radial-x, 0px) - var(--radial-radius, 120px) - #{$preview-width} - 16px)
+  );
+  width: $preview-width;
+  max-height: 180px;
+  overflow: hidden auto;
+  padding: 10px 12px;
+  transform: translateY(-50%);
+  border-radius: 10px;
+  background: rgba(17, 24, 39, 0.92);
+  color: #f8fafc;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  animation: radial-preview-in 160ms ease both;
+}
+
+.radial-sub-menu-preview-label {
+  display: block;
+  font-size: 14px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.radial-sub-menu-preview-details {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: rgba(248, 250, 252, 0.78);
+  word-break: break-word;
+}
+
+/* 超出 8 项时的提示 */
+.radial-sub-menu-more {
+  position: absolute;
+  left: max(16px, calc(var(--radial-x, 0px) - 160px));
+  top: calc(var(--radial-y, 0px) + var(--radial-radius, 120px) + 16px);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(17, 24, 39, 0.85);
+  pointer-events: none;
+}
+
+@keyframes radial-preview-in {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) translateX(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radial-sub-menu-item,
+  .radial-sub-menu-preview {
+    transition-duration: 0.01ms;
+    animation-duration: 0.01ms;
+  }
+}

@@ -34,6 +34,7 @@ export default defineConfig({
       "test/react-*.test.ts",
       "test/react-*.test.tsx",
       "test/content-feature-manager.spec.ts",
+      "test/devtools-sidebar.spec.ts",
       "test/route-watcher.spec.ts",
       "test/logger.spec.ts",
       "test/memory-service.spec.ts",

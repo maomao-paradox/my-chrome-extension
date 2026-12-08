@@ -8,20 +8,14 @@ import React, {
 import ImageDownload from "./views/ImageDownload";
 import WebMcpPanel from "./views/WebMcpPanel";
 import PageInfo from "./views/PageInfo";
-// import CoreFeatures from './views/CoreFeatures';
-// import TextOperations from './views/TextOperations';
-// import DeveloperTools from './views/DeveloperTools';
-// import About from './views/About';
-// import HiddenPathScanner from './views/HiddenPathScanner';
 import "./styles/app.scss";
 import AutomationPanel from "./views/AutomationPanel";
 import TableContainer from "../popup/layout/TableContainer";
 import "../popup/layout/style.scss"; // 导入 TableContainer 的样式
 import AIConversation, {
   type AIRole,
-} from "@/modules/sidebar/components/AIConversation";
-// 引入 AIConversation 真实对话组件的样式
-import "@/modules/sidebar/styles/miku-chat-window.scss";
+} from "@/modules/sidebarChat/components/AIConversation";
+import "@/modules/sidebarChat/styles/miku-chat-window.scss";
 
 /** 侧边栏打开时暂存目标 tab 的 storage key */
 const SIDEPANEL_TAB_STORAGE_KEY = "__sidepanel_target_tab__";

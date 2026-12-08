@@ -10,7 +10,7 @@
 import { injectScriptToActivateTab } from "@/document-api";
 import messenger from "@/message";
 import { waitForSelector } from "await-element";
-import { ExtMessage, Tool } from "@/types";
+import { ExtMessage } from "@/types";
 import { getSingleFileScript } from "@/utils";
 import { sendMessageToBackground } from "@/message/message";
 import { createContentFeatureRegistry } from "./runtime/content-feature-manager";
@@ -212,26 +212,6 @@ const initializeZentaoContent = (ctx: AppContext, config = {}) => {
       downloadCSV(csvContent, filename);
     });
     csvFileInput.click();
-  };
-
-  const updateToolbar = async (tools: Tool[]) => {
-    try {
-      if (ctx.self === ctx.top) {
-        const toolBarInstance = ctx.gmod("__MODULE_TEXTSELECTIONTOOLBAR");
-        if (!toolBarInstance) {
-          maLogger.warn("无法访问textSelectionToolbar实例，尝试加载");
-          messenger.ext.send({
-            type: "UPDATE_TOOLBAR_TOOLS",
-            payload: { tools },
-            target: "content",
-          });
-        } else {
-          toolBarInstance.updateTools(tools);
-        }
-      }
-    } catch (error) {
-      maLogger.error("发送侧边栏工具更新请求失败: ", error);
-    }
   };
 
   initZenTaoMessageListener();

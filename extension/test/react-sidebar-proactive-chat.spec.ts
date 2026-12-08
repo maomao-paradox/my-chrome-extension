@@ -12,7 +12,7 @@ import {
     disableProactiveReminder,
     enableProactiveReminder,
     playProactiveReminder,
-} from "@/modules/sidebar/proactive-chat";
+} from "@/modules/sidebarChat/proactive-chat";
 
 /** 记录 dock 的 show / hide 事件次数 */
 function trackDockEvents() {

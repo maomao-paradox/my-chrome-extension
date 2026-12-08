@@ -166,15 +166,15 @@ npx vitest run test/content-feature-manager.spec.ts
 ### 隐藏成就
 
 - 成就状态保存在扩展本地，不上传网页内容、AI 会话、Cookie、密码或完整 URL。
-- MVP 覆盖浮动球拖拽、光谱效果、文本工具、书签和图片 ZIP 下载五类探索行为。
+- 成就记录包含文本工具、书签和图片 ZIP 下载等探索行为；已退役的悬浮球拖拽、光谱预览不再产生新事件，历史进度仍保留。
 - Popup 新增“成就”入口；未解锁成就只展示模糊提示和范围进度，解锁后显示成就说明。
 - 成就事件由 `src/services/achievements/` 统一处理，支持跨组件去重、持久化和低动效环境。
 - Options 左侧面板改为「成就展厅」：一片可上下左右拖拽的无限刻章星海（虚拟滚动，仅渲染可视区），明日方舟蚀刻章风格的正六边形徽章以蜂窝密铺排列（奇数行错开半幅、行高上移咬合、全方向间距一致），原点附近为真实成就（已解锁金色镀层）与示例蚀刻章素材，其余为「未铭之章」占位，点击徽章查看铭文详情。
 
 ### 文本选择增强
 
-- 选中文字弹出工具栏：复制、搜索、翻译、书签、AI 分析、留言
-- 工具栏、翻译面板、替换弹窗和留言浮层采用统一的轻量浮层样式，支持键盘焦点与低动效偏好
+- 选中文字后按住右键拖动，打开侧边栏工具轮盘的「文本工具」，可复制、评论、搜索、翻译、收藏或替换；不再自动弹出独立工具条。
+- 翻译面板、替换弹窗和评论浮层继续复用，`textarea` 的 AI 小圆点仍可独立使用。
 
 ### 收藏当前站点
 
@@ -193,12 +193,6 @@ npx vitest run test/content-feature-manager.spec.ts
 ### 环形导航
 
 - `src/components/NavigationCircle.tsx` 提供 React 版七节点环形导航，支持悬停预览、点击选择和进场动画
-
-### 菜单自动点击工具
-
-- 菜单工具支持打开 `AutoClick` 连点器，录制页面点击坐标后按统一间隔循环播放
-- 录制期间会在当前光标位置显示十字线和 `clientX` / `clientY`，悬停按钮时显示按钮轮廓并让十字线避开按钮内部
-- `src/modules/menu/tools/AutoClick.vue` 已压缩为约 50% 尺寸，更适合悬浮在页面上辅助操作
 
 ### Popup 锚点管理
 
@@ -313,11 +307,6 @@ await chrome.runtime.sendMessage({
 - Options 主页 Hero 统一动效节奏，增加舰桥舷窗框架、中心主视窗厚边和顶部控制梁，强化前窗式指挥舱观感
 - Options 主页左上角状态区域替换为“星舰智能 AI”动态图标，包含星舰轮廓、AI 核心、轨道环和低动效降级
 - Options 主页顶部标题区改为动态舰桥信号解析条，展示链路、坐标、AI 状态和波形信号
-
-### 悬浮球光谱效应
-
-- 悬浮球工具箱新增“光谱效应”，内置棱镜折射、极光幕布、光谱环和衍射薄膜四种视觉组件
-- 支持在抽屉内切换预览、调节光谱强度、暂停动效，并复制当前效果的 CSS 片段用于开发参考
 
 ### 滚动时间轴组件
 
@@ -454,6 +443,199 @@ d. 星点视差层同样改为 rAF 直接写 `starsRef` transform，移出 React
 e. 悬停放大：`.engraved-badge` 腾出 `transform`（定位改由 `left/top`）后，`hover/focus-within/is-selected` 新增 `transform: scale(1.08)` 并加 `transition: transform 0.2s ease`，与原 `brightness(1.15)` 叠加，`transform-origin: center` 保证居中缩放
 f. 零视觉回归：保留全部现有视觉（六边形 clip-path、镀层渐变、扫光动画、PNG 图片章、文字浮现、可访问性），仅改渲染驱动方式；类型检查改动文件零错误，画布 34 例 + 视图 5 例单测全过，`npm run build` 成功
 g. 影响文件：`src/pages/options/views/{AchievementsView.tsx,achievement-view.scss}`
+
+### DevTools 摸鱼板块：显示当前选中元素
+
+2026-12-07
+
+新增
+
+- Elements 侧边栏展示当前选中元素的 HTML 源码。
+
+a. 使用独立侧栏页面，读取 `$0.outerHTML` 后以纯文本显示，避免页面标记被执行。
+b. 打开侧栏或切换选中项时自动刷新，读取失败或没有选中项时显示提示。
+c. 影响文件：`src/pages/devtools/main.ts`、`src/pages/devtools/fish.html`。
+
+### DevTools XHR 助手：支持本地开发预览
+
+2026-12-07
+
+新增
+
+- 开发环境缺少 DevTools API 时，使用内存示例规则，支持编辑和切换状态，不对网页应用补丁。
+- 生产构建不加载示例；没有 DevTools API 时跳过页面操作。
+
+### DevTools XHR 助手：统一面板样式
+
+2026-12-07
+
+修改
+
+- XHR Magic 与 AI 助手使用一致的深灰背景、蓝色强调和 Ant Design 暗色主题。
+
+a. 紧凑工具栏支持换行，规则卡片与弹窗统一配色；窄面板支持折行。
+b. 影响文件：`src/pages/devtools/xhr/styles/xhr.scss`、`src/pages/devtools/xhr/index.tsx`、`src/pages/devtools/xhr.html`。
+
+### DevTools XHR 助手：修复预览模式补丁状态不同步
+
+2026-12-07
+
+修复
+
+- 本地预览（无 DevTools API）时 `isXhrPatched` 从未被维护，导致有规则却一直显示「规则为空」、状态灯不亮。
+
+a. 预览初始 `isXhrPatched` 置为启用态；新增 effect 由「开关 + 规则数」推导 patched，增删规则与切换开关自动同步。
+b. 生产环境（有 DevTools API）仍以页面 eval 回传的真实状态为准，不受影响。
+c. 影响文件：`src/pages/devtools/xhr/hooks/useXhrManager.ts`、`test/react-xhr-manager.spec.ts`。
+
+### DevTools XHR 助手：调试日志开关
+
+2026-12-07
+
+新增
+
+- XHR Magic 头部新增「调试日志」开关，控制页面脚本是否向控制台输出日志。
+
+a. 开关状态存于 `localStorage`（键 `XHR_DEBUG`），页面脚本初始化时读取，关闭时所有日志直接短路，不产生控制台输出。
+b. 面板通过 `XHR_PATCH_MANAGER.setDebugEnabled()` 实时切换并回读状态；本地预览模式写入面板自身 `localStorage`，刷新后保持。
+c. 影响文件：`src/sfs/xhr-patch/index.ts`、`src/pages/devtools/xhr/components/HeaderSection.tsx`、`src/pages/devtools/xhr/hooks/useXhrManager.ts`、`src/pages/devtools/xhr/App.tsx`、`src/pages/devtools/xhr/styles/xhr.scss`、`src/types/utils/index.ts`。
+
+### DevTools AI 助手：修复切换标签后内容不切换
+
+2026-12-07
+
+修复
+
+- 点击标签后内容不切换，下方内容也无法滚动。
+
+a. 根因：自定义样式 `.ai-tabs .ant-tabs-tabpane { display: flex }` 权重高于 antd 的 `.ant-tabs-tabpane-hidden { display: none }`，所有访问过的面板同时显示，看起来像「点了没切换」；补回 `&-hidden { display: none }` 后只显示当前标签。
+b. 补齐高度链：`.ai-tabs` 加 `min-height: 0`，`.ant-tabs-content-holder` 占满剩余高度并隐藏溢出，`.ant-tabs-content` 改为 `height: 100%` + `overflow-y: auto`，滚动条恢复正常。
+c. 切换标签时把共享滚动容器复位到顶部，不再沿用上一个标签的滚动位置。
+d. 影响文件：`src/pages/devtools/agent/styles/panel.scss`、`src/pages/devtools/agent/App.tsx`。
+
+### 侧边栏工具列表更新不同步修复
+
+2026-12-08
+
+修复
+
+- 上游 tools 变化后，下游 HoverMenu 打印的 items 仍是旧值。
+
+a. 根因：`updateTools` 只靠 `bus.emit` 通知，而 `init()` 阶段连续更新时 React 的 `useEffect` 还没注册监听，事件被直接丢弃；`inject()` 在已注入时又直接 return，不会补发。
+b. `updateTools` 在 React 根已存在时直接用新 props 重渲染；`inject()` 已注入分支把新 tools 同步下去；`props.tools` 变化时连空数组一起跟进，避免只增不减的陈旧列表。
+c. 修正因 `sidebar` 拆分为 `sidebarTools` / `sidebarChat` 而失效的测试引用，侧边栏相关 50 例全部通过。
+d. 影响文件：`src/modules/sidebarTools/index.ts`、`src/modules/sidebarTools/App.tsx`、`test/react-sidebar-*.spec.ts(x)`、`test/react-sidebar-tools-sync.spec.tsx`。
+
+### 修复侧边栏工具更新不生效（模块标识失效）
+
+2026-12-08
+
+修复
+
+- 各业务域注入的侧边栏工具更新后界面不刷新（mria / radius / teach / alweb / portainer 同源问题）。
+
+a. 根因：`ctx.gmod("__MODULE_SIDEBAR")` 是写死的旧标识，模块拆分为 `sidebarTools` 后真实标识是 `__APP_SIDEBARTOOLS`，永远取不到实例；兜底用的 `messenger.ext.send` 走 `chrome.runtime.sendMessage`，同帧 content script 之间收不到，链路彻底断掉。
+b. 抽出统一入口 `src/content/runtime/sidebar-tools.ts`：标识改从 `appModules.get("sidebarTools").flag` 读取（单一事实来源），保留旧标识兼容，同帧直接调用 `updateTools`。
+c. 模块异步加载未就绪时做有界轮询等待（150ms × 20），避免首次注入的工具更新丢失；iframe 内直接跳过。
+d. 五个域脚本改为调用该入口，删除各自重复实现与已无用的 `messenger` 导入。
+e. 影响文件：`src/content/runtime/sidebar-tools.ts`、`src/content/content-mria.tsx`、`src/content/content-radius.tsx`、`src/content/content-teach.ts`、`src/content/content-alweb.tsx`、`src/content/content-portainer.ts`、`test/react-sidebar-tools-update.spec.ts`。
+
+### 侧边栏二级菜单改为扇形图标菜单
+
+2026-12-08
+
+修改
+
+- 二级菜单由「全屏遮罩 + 巨型卡片轮播」（SimpleCarousel）改为从 dock 图标向左扇形展开的圆形图标菜单。
+
+a. 新增 `components/RadialSubMenu.tsx` + `styles/radial-sub-menu.scss`：以触发图标左缘中点为圆心，半径 120px（视口高 < 520px 用 100px），在 ±38° 内均分；图标反向旋转保持正立，超出 8 项截断并提示剩余数量。
+b. 去掉全屏遮罩：点击菜单外 `pointerdown` 或 Esc 关闭并归还焦点；页面滚动不再被 wheel 拦截。悬停/聚焦时在扇形左侧显示「标签 + details」预览卡。
+c. 无障碍与动效：`role=menu/menuitem`、方向键/Home/End/Enter/空格操作、roving tabIndex；滑入 + 交错淡入（`index*30ms`，总时长 ≤240ms），遵循 `prefers-reduced-motion`。
+d. `HoverMenu.onClick` 追加触发元素参数；`SimpleCarousel` 标注 deprecated 并保留文件与单测；新样式经 `styles/index.scss` 聚合注入 ShadowRoot。
+e. 影响文件：`src/modules/sidebarTools/App.tsx`、`HoverMenu.tsx`、`components/RadialSubMenu.tsx`、`components/SimpleCarousel.tsx`（仅注释）、`styles/radial-sub-menu.scss`、`styles/index.scss`、`test/react-sidebar-RadialSubMenu.spec.tsx`、`test/react-sidebar-App.spec.ts`、`test/react-sidebar-HoverMenu.spec.ts`。
+
+### 侧边栏二级菜单改为双层罗盘
+
+2026-12-08
+
+修改
+
+- 二级菜单由「扇形图标菜单」改为「双层圆盘罗盘」：右侧只保留一条热区，鼠标进入弹出内环一级菜单，点击一级项后外环展开二级菜单。
+
+a. `HoverMenu` 重写为罗盘：圆心位于视口右侧之外（只见左半盘），一级环 R1=112px、二级环 R2=200px，图标按极坐标分布并对最大偏角做夹紧，避免压出右边缘。
+b. 交互：进入热区即展开；点击有 children 的一级项展开外环且一级保持可见；点击空白、Esc、或鼠标离开罗盘范围（140ms 防抖）收起全部；`visible=false` 时不展开。
+c. 罗盘刻度风：SVG 绘制双环、十字虚线轴线、外圈每 5° 刻度（每 15° 加长）与内圆径向渐变底盘；图标交错淡入 + 缩放，遵循 `prefers-reduced-motion`；二级悬停显示标签 + details 预览卡。
+d. 热区收窄为右侧中部 14×300px，避开浏览器滚动条；`App.onClick` 语义简化为「叶子动作」（收藏站点面板 / tool.onClick / CONTEXT_MENU_CLICK 消息）。
+e. `SimpleCarousel`、`RadialSubMenu` 均标注 deprecated 并保留文件与单测；新增 `styles/compass-menu.scss` 并在 `styles/index.scss` 聚合注入 ShadowRoot。
+f. 影响文件：`src/modules/sidebarTools/HoverMenu.tsx`、`App.tsx`、`components/RadialSubMenu.tsx`（仅注释）、`styles/compass-menu.scss`、`styles/index.scss`、`test/react-sidebar-HoverMenu.spec.ts`、`test/react-sidebar-App.spec.ts`、`test/react-sidebar-tools-sync.spec.tsx`。
+
+### 修复罗盘菜单无法唤出
+
+2026-12-08
+
+修复
+
+- 鼠标移到右侧热区后罗盘不展开。
+
+a. 根因：`HoverMenu` 用 props 的 `visible` 作为展开前置条件，而 `index.ts` 中 `this.visible` 默认为 false（历史上只用于 drawer，旧 dock 版从未据此隐藏），导致 `openCompass` 永远 early-return。
+b. 组件内不再依据 `visible` 拦截展开，整体显隐交给外层容器 `display` 控制；`visible` 保留在 props 中作为兼容接口。
+c. 热区由 14px 加宽到 18px 并右移 16px，既更容易命中又完全避开浏览器滚动条。
+d. 影响文件：`src/modules/sidebarTools/HoverMenu.tsx`、`styles/compass-menu.scss`、`test/react-sidebar-HoverMenu.spec.ts`。
+
+### 侧边栏菜单改为右键拖拽轮盘（复刻 Quicker）
+
+2026-12-08
+
+修改
+
+- 侧边栏工具菜单由「右侧热区 + 圆点图标环」改为「按住右键拖拽唤起的饼状轮盘」，复刻 Quicker 的轮盘交互。
+
+a. 唤起：页面任意位置按住右键并移动超过 6px，以按下点为圆心展开圆盘；单纯右键点击不受影响，浏览器原生右键菜单照常；拖动期间捕获并阻止 `contextmenu`。
+b. 结构：内环 6 个 60° 扇区（一级）、外环 12 个 30° 扇区（二级），扇区用 `clip-path: polygon()` 沿弧采样裁切；每个扇区常驻「图标 + 文字」，空槽位只保留淡色扇区。
+c. 选择：从圆心向光标绘制青色橡皮筋线；光标在内环高亮该扇区，有 children 时外环立即展开其子项；光标移到外环高亮子项。
+d. 执行：松开右键时停在外环 → 执行子项；停在内环叶子项 → 执行该方法；停在有子项的一级扇区 / 中心孔 / 圆盘外 → 仅关闭；Esc 与窗口失焦可取消。
+e. 性能：连线与光标用 ref 直接写 SVG 属性，只有命中扇区变化才触发 React 重渲染；圆盘为纯视觉层（`pointer-events: none`），不遮挡页面。
+f. 容量：一级最多 6、二级最多 12，超出截断并在中心孔提示「还有 N 项」，不做旋转与翻页。
+g. 影响文件：`src/modules/sidebarTools/HoverMenu.tsx`（重写）、`styles/compass-menu.scss`（重写）、`test/react-sidebar-HoverMenu.spec.ts`、`test/react-sidebar-App.spec.ts`、`test/react-sidebar-tools-sync.spec.tsx`。
+
+### 轮盘菜单体验优化
+
+2026-12-08
+
+修改
+
+- 二级扇区对齐父扇区起始角；指引线层级提到圆盘之上。
+
+a. 二级菜单原固定从 12 点方向（0°）开始排布，导致一级项在左下、目标子项在右上时需要绕远；现改为以父扇区起始角 `i × 60°` 为偏移量排布，命中判定用 `(角度 - 偏移)` 计算。
+b. 外环分隔线同步按同一偏移绘制，保证视觉边界与可点击区域一致。
+c. 指引线（`.pie-band`）层级从圆盘下方提到上方（`z-index: 2` vs `1`），青色发光不再被扇区遮淡。
+d. 影响文件：`src/modules/sidebarTools/HoverMenu.tsx`、`styles/compass-menu.scss`、`test/react-sidebar-HoverMenu.spec.ts`。
+
+### 文本工具并入侧边栏轮盘，移除旧模块入口
+
+2026-12-08
+
+修改
+
+- 文本工具统一从 `sidebarTools` 的右键拖拽轮盘进入；淘汰独立浮动工具条、悬浮球和旧菜单模块。
+
+a. 移除 `textSelectionToolbar`、`floatingball` 和 `menu` 的默认注册与构建入口；历史 `.env` 的 `VITE_APP_DOMAIN` 旧值会在运行时和构建中忽略，建议参照 `.env.template` 移除旧值并启用 `sidebarTools`。
+b. 旧 `appConfig` 条目不迁移，运行时告警后跳过；`src/stores/floatingball.ts` 仍供 Side Panel 使用，予以保留。
+c. `UPDATE_TOOLBAR_TOOLS` 只调用 `sidebarTools.updateTextTools`；`UPDATE_SIDEBAR_TOOLS` 沿用原有行为，禅道未使用的旧文字工具更新路径已删除。
+d. 影响文件：`src/modules/index.ts`、`src/config/index.ts`、`vite.config.ts`、`.env.template`、`src/content/runtime/message-handlers.ts`、`src/content/content-zentao.ts`。
+e. 相关文档：[`src/modules/README.md`](src/modules/README.md)。
+
+### 侧边栏轮盘模块更名为 `hovermenu`
+
+2026-12-08
+
+修改
+
+- 构建入口、运行时和 Popup 统一使用 `hovermenu`（动态标识 `__APP_HOVERMENU`）。
+
+a. 旧 `VITE_APP_DOMAIN` 值 `sidebarTools` 自动映射到 `hovermenu`；存储优先读取新键，缺失时沿用旧键的开关和选项，Popup 保存时只写新键。
+b. 保留旧文本工具主题色回退及 `UPDATE_SIDEBAR_TOOLS` 消息契约。
+c. 相关文档：[`src/modules/README.md`](src/modules/README.md)。
 
 ## License
 

@@ -9,7 +9,7 @@ import { useState } from "react";
 import { appConfigKey } from "@/config";
 import { storage } from "@/stores";
 import { type ModuleConfigMap } from "@/types";
-import { defaultModuleConfigs } from "@/modules";
+import { defaultModuleConfigs, resolveHovermenuConfig } from "@/modules";
 import { appDomains } from "@/config";
 
 /**
@@ -44,10 +44,12 @@ export const usePluginManager = () => {
         );
         setPluginConfigs(
           allowedConfigKeys.reduce(
-            (acc: ModuleConfigMap, key: string) => ({
-              ...acc,
-              [key]: configs[key] || defaultModuleConfigs[key],
-            }),
+            (acc: ModuleConfigMap, key: string) => {
+              acc[key] = key === "hovermenu"
+                ? resolveHovermenuConfig(configs)
+                : configs[key] || defaultModuleConfigs[key];
+              return acc;
+            },
             {} as ModuleConfigMap,
           ),
         );

@@ -1,181 +1,287 @@
 /**
- * HoverMenu 单元测试
+ * HoverMenu（右键拖拽轮盘）单元测试
  *
- * 测试覆盖：
- * - dock 容器渲染
- * - dock-cell 数量与 items 一致
- * - miku-trigger 默认不可见（onMounted 后变为可见）
- * - 点击 miku-trigger 切换 MikuChatWindow 显示
- * - 点击 dock-cell 触发 onClick 回调
- * - bus.emit('show') / 'hide' 控制 dock active 状态
- * - 鼠标 hover 切换 dock-icon.hover class
+ * 覆盖：
+ * - 右键按下不移动不唤起；移动超过阈值才唤起
+ * - 内环固定 6 格、外环固定 12 格，空槽位不可交互
+ * - 光标命中的扇区高亮；一级有子项时外环展开
+ * - 松开在外环 / 内环叶子执行动作；松开在中心孔 → 取消
+ * - Esc 取消、contextmenu 被拦截、超容量截断提示
+ *
+ * 坐标约定：0° 指向 12 点方向、顺时针为正；内环 6×60°、外环 12×30°。
  *
  * @author Vivy
- * @date 2026-08-05
+ * @date 2026-12-08
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import React from "react";
-import { render, fireEvent, cleanup, act } from "@testing-library/react";
+import { render, fireEvent, cleanup } from "@testing-library/react";
 import type { Tool } from "@/types";
-import { bus } from "@/event/bus";
-import HoverMenu from "@/modules/sidebar/HoverMenu";
+import HoverMenu from "@/modules/hovermenu/HoverMenu";
+import ChatHoverMenu from "@/modules/sidebarChat/HoverMenu";
+
+/** 按下点 */
+const ORIGIN = { x: 400, y: 300 };
+
+/** jsdom 视口 1024×768 → r2=200、r1=108、hub=40 */
+const INNER_R = 80;
+const OUTER_R = 154;
+
+/** 极坐标 → 页面坐标（0° 向上，顺时针） */
+const pointAt = (deg: number, radius: number) => {
+  const rad = (deg * Math.PI) / 180;
+  return {
+    x: ORIGIN.x + Math.sin(rad) * radius,
+    y: ORIGIN.y - Math.cos(rad) * radius,
+  };
+};
+
+const press = (x = ORIGIN.x, y = ORIGIN.y) =>
+  fireEvent.mouseDown(window, { button: 2, clientX: x, clientY: y });
+const move = (x: number, y: number) =>
+  fireEvent.mouseMove(window, { clientX: x, clientY: y });
+const release = (x: number, y: number) =>
+  fireEvent.mouseUp(window, { button: 2, clientX: x, clientY: y });
+
+/** 展开轮盘：按下并移动一小段越过阈值 */
+const openPie = () => {
+  press();
+  move(ORIGIN.x + 10, ORIGIN.y);
+};
+
+/** 移到内环第 i 个扇区中心 */
+const hoverInner = (i: number) => {
+  const p = pointAt(i * 60 + 30, INNER_R);
+  move(p.x, p.y);
+  return p;
+};
+
+/** 移到外环第 j 个扇区中心 */
+const hoverOuter = (j: number) => {
+  const p = pointAt(j * 30 + 15, OUTER_R);
+  move(p.x, p.y);
+  return p;
+};
 
 afterEach(() => {
   cleanup();
-  bus.all.clear();
 });
 
-const makeItems = (): Tool[] => [
-  { id: "i1", label: "项目1", color: "#f00" },
-  { id: "i2", label: "项目2", color: "#0f0" },
-  { id: "i3", label: "项目3", color: "#00f" },
+const makeTree = (): Tool[] => [
+  {
+    id: "p1",
+    label: "父项1",
+    color: "#f00",
+    children: [
+      { id: "c1", label: "子项1" },
+      { id: "c2", label: "子项2" },
+    ],
+  },
+  { id: "p2", label: "父项2", color: "#0f0" },
 ];
 
-describe("HoverMenu", () => {
-  it("渲染 dock 容器与对应数量的 dock-cell", () => {
-    const items = makeItems();
+describe("HoverMenu（右键拖拽轮盘）", () => {
+  it("右键按下不移动不唤起轮盘", () => {
     const { container } = render(
-      React.createElement(HoverMenu, { items, visible: true }),
+      React.createElement(HoverMenu, { items: makeTree(), onClick: vi.fn() }),
     );
-    expect(container.querySelector(".dock")).not.toBeNull();
-    expect(container.querySelectorAll(".dock-cell").length).toBe(3);
+    press();
+    expect(container.querySelector(".pie-disc")).toBeNull();
+
+    // 松开也不应触发
+    release(ORIGIN.x, ORIGIN.y);
+    expect(container.querySelector(".pie-disc")).toBeNull();
   });
 
-  it("每个 dock-icon 应用对应 color 作为 --c CSS 变量", () => {
-    const items = makeItems();
+  it("按住右键移动超过阈值后，在按下点展开圆盘", () => {
     const { container } = render(
-      React.createElement(HoverMenu, { items, visible: true }),
+      React.createElement(HoverMenu, { items: makeTree(), onClick: vi.fn() }),
     );
-    const icons = container.querySelectorAll(".dock-icon");
-    expect(icons.length).toBe(3);
-    // 第一个 icon 的 --c 应为 #f00
-    expect((icons[0] as HTMLElement).style.getPropertyValue("--c")).toBe(
-      "#f00",
-    );
-    expect((icons[1] as HTMLElement).style.getPropertyValue("--c")).toBe(
-      "#0f0",
-    );
+    openPie();
+
+    const disc = container.querySelector(".pie-disc") as HTMLElement;
+    expect(disc).not.toBeNull();
+    // 圆盘以按下点为圆心
+    expect(disc.style.left).toBe(`${ORIGIN.x - 200}px`);
+    expect(disc.style.top).toBe(`${ORIGIN.y - 200}px`);
+    // 内环固定 6 格
+    expect(container.querySelectorAll(".pie-sector--l1").length).toBe(6);
   });
 
-  it("dock-cell 应用 --delay CSS 变量（基于索引）", () => {
-    const items = makeItems();
+  it("只渲染有内容的扇区内容，空槽位标记为 is-empty", () => {
+    const items = makeTree();
     const { container } = render(
-      React.createElement(HoverMenu, { items, visible: true }),
+      React.createElement(HoverMenu, { items, onClick: vi.fn() }),
     );
-    const cells = container.querySelectorAll(".dock-cell");
-    expect((cells[0] as HTMLElement).style.getPropertyValue("--delay")).toBe(
-      "0s",
+    openPie();
+
+    const filled = container.querySelectorAll(
+      ".pie-sector--l1:not(.is-empty)",
     );
-    expect((cells[1] as HTMLElement).style.getPropertyValue("--delay")).toBe(
-      "0.12s",
-    );
-    expect((cells[2] as HTMLElement).style.getPropertyValue("--delay")).toBe(
-      "0.24s",
-    );
+    expect(filled.length).toBe(2);
+    // 空槽位不应有 role=menuitem
+    const empties = container.querySelectorAll(".pie-sector--l1.is-empty");
+    empties.forEach((el) => expect(el.getAttribute("role")).toBeNull());
+    expect(container.querySelectorAll(".pie-sector__label").length).toBe(2);
   });
 
-  it("onMounted 后 miku-trigger 可见", () => {
-    // 注：React useEffect 在 render 后执行，setup 后 mikuTriggerVisible 即为 true
-    const items = makeItems();
+  it("光标进入一级扇区时高亮，并展开其外环子项", () => {
     const { container } = render(
-      React.createElement(HoverMenu, { items, visible: true }),
+      React.createElement(HoverMenu, { items: makeTree(), onClick: vi.fn() }),
     );
-    // useEffect 执行后 miku-trigger 应可见
-    expect(container.querySelector(".miku-trigger")).not.toBeNull();
+    openPie();
+    hoverInner(0);
+
+    const first = container.querySelector(
+      ".pie-sector--l1",
+    ) as HTMLElement;
+    expect(first.className).toContain("is-active");
+    // 外环固定 12 格
+    expect(container.querySelectorAll(".pie-sector--l2").length).toBe(12);
+    expect(container.querySelectorAll(".pie-sector--l2:not(.is-empty)").length).toBe(2);
   });
 
-  it("点击 dock-cell 触发 onClick 回调", () => {
-    const items = makeItems();
+  it("松开在外环扇区执行子项并关闭", () => {
+    const items = makeTree();
     const onClick = vi.fn();
     const { container } = render(
-      React.createElement(HoverMenu, { items, visible: true, onClick }),
+      React.createElement(HoverMenu, { items, onClick }),
     );
-    const cells = container.querySelectorAll(".dock-cell");
-    fireEvent.click(cells[1] as HTMLElement);
+    openPie();
+    hoverInner(0);
+    const p = hoverOuter(0);
+    release(p.x, p.y);
+
+    expect(onClick).toHaveBeenCalledWith(items[0].children![0]);
+    expect(container.querySelector(".pie-disc")).toBeNull();
+  });
+
+  it("松开在内环叶子扇区执行一级项并关闭", () => {
+    const items = makeTree();
+    const onClick = vi.fn();
+    const { container } = render(
+      React.createElement(HoverMenu, { items, onClick }),
+    );
+    openPie();
+    // 第 1 个扇区是 p2（无子项）
+    const p = hoverInner(1);
+    release(p.x, p.y);
+
     expect(onClick).toHaveBeenCalledWith(items[1]);
+    expect(container.querySelector(".pie-disc")).toBeNull();
   });
 
-  it("鼠标进入 dock-cell 显示 tip，离开后隐藏", () => {
-    const items = makeItems();
+  it("松开在有子项的一级扇区不执行（仅展开）", () => {
+    const onClick = vi.fn();
     const { container } = render(
-      React.createElement(HoverMenu, { items, visible: true }),
+      React.createElement(HoverMenu, { items: makeTree(), onClick }),
     );
-    // 初始无 tip
-    expect(container.querySelector(".tip")).toBeNull();
+    openPie();
+    const p = hoverInner(0);
+    release(p.x, p.y);
 
-    // 鼠标进入第一项
-    const firstCell = container.querySelector(".dock-cell") as HTMLElement;
-    fireEvent.mouseEnter(firstCell);
-    // 应显示 tip
-    const tip = container.querySelector(".tip");
-    expect(tip).not.toBeNull();
-    expect(tip!.textContent).toBe("项目1");
-    // dock-icon 应有 hover class
-    const icon = container.querySelector(".dock-icon") as HTMLElement;
-    expect(icon.classList.contains("hover")).toBe(true);
-
-    // 鼠标离开
-    fireEvent.mouseLeave(firstCell);
-    expect(container.querySelector(".tip")).toBeNull();
-    expect(icon.classList.contains("hover")).toBe(false);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(container.querySelector(".pie-disc")).toBeNull();
   });
 
-  it("bus.emit('show') 添加 dock.active class", () => {
-    const items = makeItems();
+  it("松开在中心孔或圆盘外均取消", () => {
+    const onClick = vi.fn();
     const { container } = render(
-      React.createElement(HoverMenu, { items, visible: true }),
+      React.createElement(HoverMenu, { items: makeTree(), onClick }),
     );
-    const dock = container.querySelector(".dock") as HTMLElement;
-    expect(dock.classList.contains("active")).toBe(false);
+    openPie();
 
-    act(() => {
-      bus.emit("show");
+    release(ORIGIN.x, ORIGIN.y);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(container.querySelector(".pie-disc")).toBeNull();
+  });
+
+  it("按 Esc 取消后，松开不再触发", () => {
+    const onClick = vi.fn();
+    const { container } = render(
+      React.createElement(HoverMenu, { items: makeTree(), onClick }),
+    );
+    openPie();
+    const p = hoverInner(1);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(container.querySelector(".pie-disc")).toBeNull();
+
+    release(p.x, p.y);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("轮盘激活后拦截 contextmenu", () => {
+    render(
+      React.createElement(HoverMenu, { items: makeTree(), onClick: vi.fn() }),
+    );
+    openPie();
+
+    const event = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
     });
-    expect(dock.classList.contains("active")).toBe(true);
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
   });
 
-  it("bus.emit('hide') 移除 dock.active class", () => {
-    const items = makeItems();
+  it("一级超过 6 项时只显示前 6 个并提示剩余", () => {
+    const items: Tool[] = Array.from({ length: 9 }, (_, i) => ({
+      id: `t${i}`,
+      label: `工具${i}`,
+      color: "#0f0",
+    }));
     const { container } = render(
-      React.createElement(HoverMenu, { items, visible: true }),
+      React.createElement(HoverMenu, { items, onClick: vi.fn() }),
     );
-    const dock = container.querySelector(".dock") as HTMLElement;
+    openPie();
 
-    // 先 show 再 hide
-    act(() => {
-      bus.emit("show");
-    });
-    expect(dock.classList.contains("active")).toBe(true);
-
-    act(() => {
-      bus.emit("hide");
-    });
-    expect(dock.classList.contains("active")).toBe(false);
+    expect(
+      container.querySelectorAll(".pie-sector--l1:not(.is-empty)").length,
+    ).toBe(6);
+    expect(container.querySelector(".pie-hub__more")?.textContent).toContain(
+      "3",
+    );
   });
 
-  it("点击 miku-trigger 显示 MikuChatWindow，再点关闭按钮关闭", () => {
-    const items = makeItems();
+  it("外环扇区从父扇区起始角开始排布", () => {
+    // 让第 2 个一级项（60°~120°）带子项，验证外环不是从正上方开始
+    const items: Tool[] = [
+      { id: "leaf", label: "叶子" },
+      {
+        id: "parent",
+        label: "父项",
+        children: [
+          { id: "c0", label: "子0" },
+          { id: "c1", label: "子1" },
+        ],
+      },
+    ];
     const { container } = render(
-      React.createElement(HoverMenu, { items, visible: true }),
+      React.createElement(HoverMenu, { items, onClick: vi.fn() }),
     );
+    openPie();
+    hoverInner(1);
 
+    // 外环第 0 格应落在 60°~90°（中心 75°），而不是 0°~30°
+    const p = pointAt(75, OUTER_R);
+    move(p.x, p.y);
+
+    const l2 = container.querySelectorAll(".pie-sector--l2");
+    expect(l2.length).toBe(12);
+    expect((l2[0] as HTMLElement).className).toContain("is-active");
+  });
+
+  it("聊天版侧边栏仍可打开 Miku 窗口", () => {
+    const { container } = render(
+      React.createElement(ChatHoverMenu, {
+        items: [{ id: "a", label: "A", color: "#f00" }],
+        visible: true,
+      }),
+    );
     const trigger = container.querySelector(".miku-trigger") as HTMLElement;
     expect(trigger).not.toBeNull();
-
-    // 初始无 MikuChatWindow
-    expect(container.querySelector(".miku-chat-window")).toBeNull();
-
-    // 点击 trigger 显示 MikuChatWindow
     fireEvent.click(trigger);
     expect(container.querySelector(".miku-chat-window")).not.toBeNull();
-
-    // 通过 MikuChatWindow 的关闭按钮关闭（trigger 在显示窗口时被隐藏）
-    const closeBtn = container.querySelector(
-      ".close-button",
-    ) as HTMLElement;
-    expect(closeBtn).not.toBeNull();
-    fireEvent.click(closeBtn);
-    // MikuChatWindow 应消失
-    expect(container.querySelector(".miku-chat-window")).toBeNull();
   });
 });

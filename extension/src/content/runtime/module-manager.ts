@@ -1,6 +1,7 @@
 import type { ModuleConfigMap } from "@/types";
 import { contentModules, appModules } from "@/config";
 import { ESMModuleLoader } from "@/document-api/esm-module-loader";
+import { resolveHovermenuConfig } from "@/modules";
 
 type DomainPermissionChecker = (configKey: string) => boolean;
 type RuntimeModule = Record<string, any>;
@@ -106,7 +107,14 @@ export const createModuleManager = (
 
     // maLogger.table(config);
     for (const [moduleName, { enabled, options }] of Object.entries(config)) {
-      await toggleApp(moduleName, enabled, options);
+      if (moduleName === "textSelectionToolbar") continue;
+      if (moduleName === "sidebarTools" && config.hovermenu) continue;
+      if (moduleName === "hovermenu" || moduleName === "sidebarTools") {
+        const hovermenu = resolveHovermenuConfig(config);
+        await toggleApp(hovermenu.id, hovermenu.enabled, hovermenu.options);
+      } else {
+        await toggleApp(moduleName, enabled, options);
+      }
     }
   };
 

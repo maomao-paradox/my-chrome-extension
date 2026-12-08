@@ -412,6 +412,7 @@ export async function getFormCodeByName(
 ): Promise<string | null> {
   const res = await this.mpost("/api/search_form", {
     name: form_name || "",
+    only_case_class_form: 0,
     filter_code_list: [],
     page: 1,
     page_size: 999,
@@ -716,12 +717,17 @@ export async function createTreatflow(
     return await this.mpost("/mriaapi/save_treatflow_info", {
       patient_visit_code: patient_visit_code,
       is_send: 0,
+      is_check: true,
+      relate_flow_code: "",
       form_template: {
+        is_case_document: true,
+        is_patient_consent: false,
+        is_print_footer: true,
         form_code: form_code,
         form_name: "程/段信息",
         is_must: true,
         components: components,
-        version: 130,
+        version: 565,
         is_has_template: false,
       },
     });

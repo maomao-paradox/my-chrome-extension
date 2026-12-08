@@ -8,8 +8,7 @@
     "entry": "./index.ts",
     "location": [
         "edge",
-        "inner",
-        "floatingball"
+        "inner"
     ],
     "configurable": true,
     "enabled": true

@@ -1,8 +1,14 @@
 /**
  * @description XHR 规则管理 Hook
  */
-import { useState, useCallback, useEffect } from 'react';
-import type { XhrRule, XhrRulesArray, RuleInstruction, HandlerType } from '../types';
+import { useState, useCallback, useEffect } from "react";
+import { XHR_DEBUG_STORAGE_KEY } from "@/types";
+import type {
+  XhrRule,
+  XhrRulesArray,
+  RuleInstruction,
+  HandlerType,
+} from "../types";
 
 interface UseXhrManagerReturn {
   /** 是否加载中 */
@@ -27,6 +33,10 @@ interface UseXhrManagerReturn {
   clearAllRules: () => Promise<void>;
   /** 切换 XHR 补丁状态 */
   toggleXhrPatch: () => Promise<void>;
+  /** 是否打印调试日志 */
+  isDebugEnabled: boolean;
+  /** 切换调试日志开关 */
+  toggleDebugMode: () => Promise<void>;
   /** 当前编辑的规则 */
   currentRule: XhrRule | null;
   /** 是否编辑模式 */
@@ -49,7 +59,7 @@ interface UseXhrManagerReturn {
  * 创建空规则
  */
 const createEmptyRule = (): XhrRule => ({
-  api: '',
+  api: "",
   openRules: [],
   sendRules: [],
   responseRules: [],
@@ -59,53 +69,81 @@ const createEmptyRule = (): XhrRule => ({
  * 创建默认子规则
  */
 const createDefaultSubRule = (handlerType: HandlerType): RuleInstruction => ({
-  type: handlerType === 'open' ? 'replaceUrl' : 'setField',
+  type: handlerType === "open" ? "replaceUrl" : "setField",
   params: {},
 });
 
 export const useXhrManager = (): UseXhrManagerReturn => {
-  const [isLoading, setIsLoading] = useState(false);
-  const [isXhrPatched, setIsXhrPatched] = useState(false);
-  const [isXhrEnabled, setIsXhrEnabled] = useState(false);
-  const [rules, setRules] = useState<XhrRulesArray>([]);
+  const inspectedWindow = globalThis.chrome?.devtools?.inspectedWindow;
+  const isPreview = import.meta.env.DEV && !inspectedWindow;
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  // 预览模式初始即「启用 + 有示例规则」，避免首帧误显示为「规则为空」。
+  const [isXhrPatched, setIsXhrPatched] = useState<boolean>(isPreview);
+  const [isXhrEnabled, setIsXhrEnabled] = useState<boolean>(isPreview);
+  // 普通网页中预览 XHR 面板时使用内存数据，不向真实页面应用补丁。
+  const [rules, setRules] = useState<XhrRulesArray>(() =>
+    isPreview
+      ? [
+          {
+            api: "/api/demo/profile",
+            responseRules: [
+              { type: "setField", params: { path: "name", value: "示例用户" } },
+            ],
+          },
+        ]
+      : [],
+  );
   const [showRuleDialog, setShowRuleDialog] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [currentRuleIndex, setCurrentRuleIndex] = useState(-1);
   const [currentRule, setCurrentRule] = useState<XhrRule | null>(null);
+  // 预览模式下调试开关存在面板自己的 localStorage 中，刷新后仍然保持
+  const [isDebugEnabled, setIsDebugEnabled] = useState<boolean>(() => {
+    if (!isPreview) return false;
+    try {
+      return localStorage.getItem(XHR_DEBUG_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
 
   /** 从页面获取 XHR 补丁状态 */
   const fetchStatus = useCallback(async (): Promise<void> => {
+    if (!inspectedWindow) return;
     return new Promise((resolve, reject) => {
       try {
-        chrome.devtools.inspectedWindow.eval(
-          'window.XHR_PATCH_MANAGER.getStatus();',
-          (result: any, isException: boolean) => {
-            if (isException) {
-              reject(new Error(result?.description || '获取状态失败'));
-              return;
-            }
-            setIsXhrEnabled(result.isEnabled !== undefined ? result.isEnabled : false);
-            setIsXhrPatched(result.isPatched !== undefined ? result.isPatched : false);
+        inspectedWindow.eval(
+          "window.XHR_PATCH_MANAGER.getStatus();",
+          (result: any) => {
+            setIsXhrEnabled(
+              result.isEnabled !== undefined ? result.isEnabled : false,
+            );
+            setIsXhrPatched(
+              result.isPatched !== undefined ? result.isPatched : false,
+            );
+            // 页面脚本初始化时已从 localStorage 读取调试开关，这里同步面板显示
+            setIsDebugEnabled(
+              result.isDebugEnabled !== undefined
+                ? result.isDebugEnabled
+                : false,
+            );
             resolve();
-          }
+          },
         );
       } catch (error) {
         reject(error);
       }
     });
-  }, []);
+  }, [inspectedWindow]);
 
   /** 从页面获取规则列表 */
   const fetchRules = useCallback(async (): Promise<void> => {
+    if (!inspectedWindow) return;
     return new Promise((resolve, reject) => {
       try {
-        chrome.devtools.inspectedWindow.eval(
-          'window.XHR_PATCH_MANAGER.getCurrentRules();',
-          (result: any, isException: boolean) => {
-            if (isException) {
-              reject(new Error(result?.description || '获取规则失败'));
-              return;
-            }
+        inspectedWindow.eval(
+          "window.XHR_PATCH_MANAGER.getCurrentRules();",
+          (result: any) => {
             const newRules: XhrRulesArray = [];
             if (result) {
               for (const [api, ruleObj] of Object.entries(result)) {
@@ -118,27 +156,28 @@ export const useXhrManager = (): UseXhrManagerReturn => {
             }
             setRules(newRules);
             resolve();
-          }
+          },
         );
       } catch (error) {
         reject(error);
       }
     });
-  }, []);
+  }, [inspectedWindow]);
 
   /** 刷新规则（获取状态 + 规则列表） */
   const refreshRules = useCallback(async (): Promise<void> => {
+    if (!inspectedWindow) return;
     setIsLoading(true);
     try {
       await Promise.all([fetchStatus(), fetchRules()]);
     } catch (error) {
-      maLogger.error('获取XHR规则失败:', error);
+      maLogger.error("获取XHR规则失败:", error);
       setIsXhrPatched(false);
       setRules([]);
     } finally {
       setIsLoading(false);
     }
-  }, [fetchStatus, fetchRules]);
+  }, [fetchStatus, fetchRules, inspectedWindow]);
 
   /** 添加新规则 */
   const addNewRule = useCallback((): void => {
@@ -182,178 +221,247 @@ export const useXhrManager = (): UseXhrManagerReturn => {
   }, []);
 
   /** 添加子规则 */
-  const addSubRule = useCallback((handlerType: HandlerType): void => {
-    if (!currentRule) return;
+  const addSubRule = useCallback(
+    (handlerType: HandlerType): void => {
+      if (!currentRule) return;
 
-    const newRule = { ...currentRule };
-    const subRulesKey = `${handlerType}Rules` as 'openRules' | 'sendRules' | 'responseRules';
+      const newRule = { ...currentRule };
+      const subRulesKey = `${handlerType}Rules` as
+        | "openRules"
+        | "sendRules"
+        | "responseRules";
 
-    if (!newRule[subRulesKey]) {
-      newRule[subRulesKey] = [];
-    }
-    newRule[subRulesKey]!.push(createDefaultSubRule(handlerType));
-    setCurrentRule(newRule);
-  }, [currentRule]);
+      if (!newRule[subRulesKey]) {
+        newRule[subRulesKey] = [];
+      }
+      newRule[subRulesKey]!.push(createDefaultSubRule(handlerType));
+      setCurrentRule(newRule);
+    },
+    [currentRule],
+  );
 
   /** 移除子规则 */
-  const removeSubRule = useCallback((handlerType: HandlerType, index: number): void => {
-    if (!currentRule) return;
+  const removeSubRule = useCallback(
+    (handlerType: HandlerType, index: number): void => {
+      if (!currentRule) return;
 
-    const newRule = { ...currentRule };
-    const subRulesKey = `${handlerType}Rules` as 'openRules' | 'sendRules' | 'responseRules';
+      const newRule = { ...currentRule };
+      const subRulesKey = `${handlerType}Rules` as
+        | "openRules"
+        | "sendRules"
+        | "responseRules";
 
-    if (newRule[subRulesKey]) {
-      newRule[subRulesKey] = [...newRule[subRulesKey]!];
-      newRule[subRulesKey]!.splice(index, 1);
-    }
-    setCurrentRule(newRule);
-  }, [currentRule]);
+      if (newRule[subRulesKey]) {
+        newRule[subRulesKey] = [...newRule[subRulesKey]!];
+        newRule[subRulesKey]!.splice(index, 1);
+      }
+      setCurrentRule(newRule);
+    },
+    [currentRule],
+  );
 
   /** 保存规则到页面 */
-  const saveRuleToPage = useCallback(async (rule: XhrRule): Promise<void> => {
-    return new Promise<void>((resolve, reject) => {
-      const newXhrRule: XhrRule = JSON.parse(JSON.stringify(rule));
-      if (newXhrRule.openRules?.length === 0) {
-        delete newXhrRule.openRules;
-      }
-      if (newXhrRule.sendRules?.length === 0) {
-        delete newXhrRule.sendRules;
-      }
-      if (newXhrRule.responseRules?.length === 0) {
-        delete newXhrRule.responseRules;
-      }
-
-      const payload = { [newXhrRule.api!]: newXhrRule };
-      const payloadStr = JSON.stringify(payload);
-
-      chrome.devtools.inspectedWindow.eval(
-        `window.XHR_PATCH_MANAGER.updateRules(${payloadStr});`,
-        (result: any, isException: boolean) => {
-          if (isException) {
-            reject(new Error(result?.description || '更新规则失败'));
-          } else {
-            resolve();
-          }
+  const saveRuleToPage = useCallback(
+    async (rule: XhrRule): Promise<void> => {
+      if (!inspectedWindow) return;
+      return new Promise<void>((resolve, reject) => {
+        const newXhrRule: XhrRule = JSON.parse(JSON.stringify(rule));
+        if (newXhrRule.openRules?.length === 0) {
+          delete newXhrRule.openRules;
         }
-      );
-    });
-  }, []);
-
-  /** 保存规则 */
-  const saveRule = useCallback(async (rule: XhrRule): Promise<void> => {
-    if (!rule.api) return;
-
-    setIsLoading(true);
-    try {
-      await saveRuleToPage(rule);
-
-      if (isEditing && currentRuleIndex >= 0) {
-        setRules((prev) => {
-          const next = [...prev];
-          next[currentRuleIndex] = rule;
-          return next;
-        });
-      } else {
-        setRules((prev) => [...prev, rule]);
-      }
-      closeRuleDialog();
-    } catch (error) {
-      maLogger.error('保存规则失败:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isEditing, currentRuleIndex, saveRuleToPage, closeRuleDialog]);
-
-  /** 删除规则 */
-  const deleteRule = useCallback(async (api: string): Promise<void> => {
-    setIsLoading(true);
-    try {
-      const updatedRules: Record<string, any> = {};
-      rules.forEach((rule) => {
-        if (rule.api !== api) {
-          updatedRules[rule.api!] = rule;
+        if (newXhrRule.sendRules?.length === 0) {
+          delete newXhrRule.sendRules;
         }
-      });
+        if (newXhrRule.responseRules?.length === 0) {
+          delete newXhrRule.responseRules;
+        }
 
-      await new Promise<void>((resolve, reject) => {
-        const updatedRulesStr = JSON.stringify(updatedRules);
-        chrome.devtools.inspectedWindow.eval(
-          `window.XHR_PATCH_MANAGER.updateRules(${updatedRulesStr});`,
-          (result: any, isException: boolean) => {
-            if (isException) {
-              reject(new Error(result?.description || '删除规则失败'));
-            } else {
-              resolve();
-            }
-          }
+        const payload = { [newXhrRule.api!]: newXhrRule };
+        const payloadStr = JSON.stringify(payload);
+
+        inspectedWindow.eval(
+          `window.XHR_PATCH_MANAGER.updateRules(${payloadStr});`,
         );
       });
+    },
+    [inspectedWindow],
+  );
 
-      setRules((prev) => prev.filter((rule) => rule.api !== api));
-    } catch (error) {
-      maLogger.error('删除规则失败:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [rules]);
+  /** 保存规则 */
+  const saveRule = useCallback(
+    async (rule: XhrRule): Promise<void> => {
+      if (!rule.api || (!inspectedWindow && !isPreview)) return;
+
+      setIsLoading(true);
+      try {
+        await saveRuleToPage(rule);
+
+        if (isEditing && currentRuleIndex >= 0) {
+          setRules((prev) => {
+            const next = [...prev];
+            next[currentRuleIndex] = rule;
+            return next;
+          });
+        } else {
+          setRules((prev) => [...prev, rule]);
+        }
+        closeRuleDialog();
+      } catch (error) {
+        maLogger.error("保存规则失败:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [
+      isEditing,
+      currentRuleIndex,
+      saveRuleToPage,
+      closeRuleDialog,
+      inspectedWindow,
+      isPreview,
+    ],
+  );
+
+  /** 删除规则 */
+  const deleteRule = useCallback(
+    async (api: string): Promise<void> => {
+      if (!inspectedWindow) {
+        if (isPreview)
+          setRules((prev) => prev.filter((rule) => rule.api !== api));
+        return;
+      }
+      setIsLoading(true);
+      try {
+        const updatedRules: Record<string, any> = {};
+        rules.forEach((rule) => {
+          if (rule.api !== api) {
+            updatedRules[rule.api!] = rule;
+          }
+        });
+
+        await new Promise<void>((resolve, reject) => {
+          const updatedRulesStr = JSON.stringify(updatedRules);
+          inspectedWindow.eval(
+            `window.XHR_PATCH_MANAGER.updateRules(${updatedRulesStr});`,
+          );
+        });
+
+        setRules((prev) => prev.filter((rule) => rule.api !== api));
+      } catch (error) {
+        maLogger.error("删除规则失败:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [rules, inspectedWindow, isPreview],
+  );
 
   /** 清空所有规则 */
   const clearAllRules = useCallback(async (): Promise<void> => {
+    if (!inspectedWindow) {
+      if (isPreview) setRules([]);
+      return;
+    }
     setIsLoading(true);
     try {
       await new Promise<void>((resolve, reject) => {
-        chrome.devtools.inspectedWindow.eval(
-          'window.XHR_PATCH_MANAGER.clearRules();',
-          (result: any, isException: boolean) => {
-            if (isException) {
-              reject(new Error(result?.description || '清空规则失败'));
-            } else {
-              resolve();
-            }
-          }
-        );
+        inspectedWindow.eval("window.XHR_PATCH_MANAGER.clearRules();");
       });
       setRules([]);
     } catch (error) {
-      maLogger.error('清空规则失败:', error);
+      maLogger.error("清空规则失败:", error);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [inspectedWindow, isPreview]);
 
   /** 切换 XHR 补丁状态 */
   const toggleXhrPatch = useCallback(async (): Promise<void> => {
+    if (!inspectedWindow) {
+      if (isPreview) setIsXhrEnabled((prevState) => !prevState);
+      return;
+    }
     setIsLoading(true);
     const newState = !isXhrEnabled;
-    
+
     // 乐观更新 UI
     setIsXhrEnabled(newState);
 
     try {
       await new Promise<void>((resolve, reject) => {
-        chrome.devtools.inspectedWindow.eval(
+        inspectedWindow.eval(
           `window.XHR_PATCH_MANAGER.toggleEnabled(${newState})`,
-          (result: any, isException: boolean) => {
-            if (isException) {
-              reject(new Error(result?.description || '切换XHR补丁状态失败'));
-            } else {
-              const enabled = result.isEnabled !== undefined ? result.isEnabled : newState;
-              const patched = result.isPatched !== undefined ? result.isPatched : (newState && rules.length > 0);
-              setIsXhrEnabled(enabled);
-              setIsXhrPatched(patched);
-              resolve();
-            }
-          }
+          (result: any) => {
+            const enabled =
+              result.isEnabled !== undefined ? result.isEnabled : newState;
+            const patched =
+              result.isPatched !== undefined
+                ? result.isPatched
+                : newState && rules.length > 0;
+            setIsXhrEnabled(enabled);
+            setIsXhrPatched(patched);
+            resolve();
+          },
         );
       });
     } catch (error) {
       // 回滚 UI
       setIsXhrEnabled(!newState);
-      maLogger.error('切换XHR补丁状态失败:', error);
+      maLogger.error("切换XHR补丁状态失败:", error);
     } finally {
       setIsLoading(false);
     }
-  }, [isXhrEnabled, rules.length]);
+  }, [isXhrEnabled, rules.length, inspectedWindow, isPreview]);
+
+  /**
+   * 切换调试日志开关
+   * 真实 DevTools 环境写入被检查页面的 localStorage（页面脚本的日志由它控制）；
+   * 预览模式没有页面脚本，写到面板自己的 localStorage 以便刷新后保持。
+   */
+  const toggleDebugMode = useCallback(async (): Promise<void> => {
+    const next = !isDebugEnabled;
+    // 立即反馈，避免等待页面 eval 造成按钮迟滞
+    setIsDebugEnabled(next);
+
+    if (!inspectedWindow) {
+      if (isPreview) {
+        try {
+          localStorage.setItem(XHR_DEBUG_STORAGE_KEY, next.toString());
+        } catch {
+          // 存储不可用时仅本次预览生效
+        }
+      }
+      return;
+    }
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        inspectedWindow.eval(
+          `window.XHR_PATCH_MANAGER.setDebugEnabled(${next})`,
+          (result: any, exceptionInfo: any) => {
+            if (exceptionInfo) {
+              reject(new Error(exceptionInfo.description || "切换调试模式失败"));
+              return;
+            }
+            // 以页面回传的实际状态为准
+            if (typeof result === "boolean") setIsDebugEnabled(result);
+            resolve();
+          },
+        );
+      });
+    } catch (error) {
+      setIsDebugEnabled(!next);
+      maLogger.error("切换XHR调试模式失败:", error);
+    }
+  }, [isDebugEnabled, inspectedWindow, isPreview]);
+
+  // 预览模式没有真实页面，补丁状态由「开关 + 是否有规则」推导，
+  // 保证增删规则、切换开关后 patched 与 enabled/rules 永远一致。
+  useEffect(() => {
+    if (isPreview) {
+      setIsXhrPatched(isXhrEnabled && rules.length > 0);
+    }
+  }, [isPreview, isXhrEnabled, rules]);
 
   /** 初始化加载 */
   useEffect(() => {
@@ -372,6 +480,8 @@ export const useXhrManager = (): UseXhrManagerReturn => {
     deleteRule,
     clearAllRules,
     toggleXhrPatch,
+    isDebugEnabled,
+    toggleDebugMode,
     currentRule,
     isEditing,
     currentRuleIndex,

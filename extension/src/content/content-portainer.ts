@@ -11,7 +11,7 @@
 import { waitForSelector } from "await-element";
 import { injectScriptToActivateTab } from '@/document-api';
 import { Tool } from '@/types';
-import messenger from '@/message';
+import { updateSidebarTools } from "@/content/runtime/sidebar-tools";
 import { getSingleFileScript } from '@/utils';
 import { createContentFeatureRegistry } from './runtime/content-feature-manager';
 
@@ -93,23 +93,17 @@ const initializePortainerContent = (ctx: AppContext): (() => void) => {
     label: 'Portainer文本替换'
   }];
 
-  const updateSidebar = async (tools: Tool[]) => {
+  /**
+   * 更新侧边栏工具列表（标识解析、同帧调用、等待就绪统一由 sidebar-tools 处理）
+   */
+  const updateSidebar = async (tools: Tool[]): Promise<void> => {
     try {
-      if (ctx.self === ctx.top) {
-        const sideBarInstance: any = ctx.gmod('__MODULE_SIDEBAR');
-
-        if (!sideBarInstance) {
-          messenger.ext.send({
-            type: 'UPDATE_SIDEBAR_TOOLS',
-            payload: { tools },
-            target: 'content'
-          });
-        } else {
-          sideBarInstance.updateTools(tools);
-        }
+      const updated = await updateSidebarTools(ctx, tools);
+      if (!updated) {
+        maLogger.warn("侧边栏模块尚未就绪，本次工具更新已跳过");
       }
     } catch (error) {
-      maLogger.error('发送侧边栏工具更新请求失败: ', error);
+      maLogger.error('更新侧边栏工具失败: ', error);
     }
   };
 

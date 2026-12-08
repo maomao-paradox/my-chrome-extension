@@ -19,6 +19,7 @@ import {
   // 存储键名
   const STORAGE_KEY = "XHR_RULES";
   const LOGIC_SWITCH_KEY = "XHR_ENABLED";
+  const XHR_DEBUG_STORAGE_KEY = "XHR_DEBUG";
 
   const DEBUG_PREFIX = "[XHR-PATCH DEBUG]";
   enum DebugMethod {
@@ -29,8 +30,14 @@ import {
   }
 
   // 创建带分组的日志函数
+  // 调试开关缓存到闭包变量，避免每条日志都读一次 localStorage；
+  // 初始化时从存储同步，之后由 setDebugEnabled 实时更新。
+  let debugEnabled = false;
+
   const createDebugMethod = (debugMethod: DebugMethod) => {
     return (...args: any[]) => {
+      // 调试关闭时直接短路，不产生任何控制台输出
+      if (!debugEnabled) return;
       console.groupCollapsed(DEBUG_PREFIX);
       console[debugMethod](...args);
       console.groupEnd();
@@ -49,9 +56,19 @@ import {
     rules: {},
     isPatched: false,
     isEnabled: false, // 默认禁用，除非从sidepanel中启用
+    openDebug: false, // 默认不打印调试日志
     originalXHR: window.XMLHttpRequest,
 
     init: function () {
+      // 先同步调试开关，保证初始化过程中的日志也受其控制
+      try {
+        debugEnabled = localStorage.getItem(XHR_DEBUG_STORAGE_KEY) === "true";
+      } catch {
+        // 隐私模式等场景下 localStorage 不可用，保持默认关闭
+        debugEnabled = false;
+      }
+      this.openDebug = debugEnabled;
+
       // 从localStorage加载逻辑开关状态
       const isEnabledStr = localStorage.getItem(LOGIC_SWITCH_KEY);
       if (isEnabledStr === null) {
@@ -63,6 +80,18 @@ import {
       if (this.loadRulesFromStorage) {
         this.loadRulesFromStorage();
       }
+    },
+
+    // 设置调试日志开关（供 DevTools 面板调用），返回最新状态
+    setDebugEnabled: function (enable: boolean) {
+      debugEnabled = Boolean(enable);
+      this.openDebug = debugEnabled;
+      try {
+        localStorage.setItem(XHR_DEBUG_STORAGE_KEY, debugEnabled.toString());
+      } catch {
+        // 存储失败不影响本次会话内的开关生效
+      }
+      return debugEnabled;
     },
 
     // 从localStorage加载规则 - 适配JSON格式子规则
@@ -119,6 +148,7 @@ import {
       return {
         isEnabled: this.isEnabled,
         isPatched: this.isPatched,
+        isDebugEnabled: debugEnabled,
       };
     },
 
@@ -608,16 +638,6 @@ import {
           const currentRules: XhrRulesMap =
             //@ts-ignore 获取最新的规则
             window["XHR_PATCH_MANAGER"].getCurrentRules();
-
-          // 拦截并打印 cookie
-          try {
-            const requestHeaders = this.getResponseHeader("Set-Cookie");
-            if (requestHeaders) {
-              debug.log("[XHR-PATCH] requestHeaders: ", requestHeaders);
-            }
-          } catch (e) {
-            // 忽略错误
-          }
 
           // 调用send指令（如果有）
           if (Object.prototype.hasOwnProperty.call(currentRules, api)) {

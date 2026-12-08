@@ -9,6 +9,7 @@ import scanFiles from "./plugins/scan-input-file";
 import generateFileMapPlugin from "./plugins/generate-file-map";
 import checkSwSafe from "./plugins/vite-plugin-check-sw-safe";
 import tailwindcss from "@tailwindcss/vite"; // 导入插件
+import { resolveAppDomains } from "./src/modules";
 
 export default ({
   mode,
@@ -22,16 +23,19 @@ export default ({
   isPreview: boolean;
 }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  console.log("启用的内容脚本:", env.VITE_CONTENT_DOMAIN);
-  console.log("启用的模组:", env.VITE_APP_DOMAIN);
+  console.log("启用的内容脚本:", env.VITE_CONTENT_DOMAIN.split(",").join(" | "));
+  const appDomains = resolveAppDomains(env.VITE_APP_DOMAIN);
+  console.log("启用的模组:", appDomains.join(" | "));
+
   const isEnvEnabled = (key: string, defaultValue = true): boolean =>
     env[key] === undefined ? defaultValue : env[key].toLowerCase() !== "false";
   const pages: ManifestPageFlags = {
-    popup: isEnvEnabled("VITE_BUILD_POPUP"),
+    popup: isEnvEnabled("VITE_BUILD_POPUP") || true, // 弹窗默认启用
     options: isEnvEnabled("VITE_BUILD_OPTIONS"),
     sidepanel: isEnvEnabled("VITE_BUILD_SIDEPANEL"),
     devtools: isEnvEnabled("VITE_BUILD_DEVTOOLS"),
   };
+  console.table(pages);
 
   const isEncryptEnabled = isEnvEnabled("ENCRYPT_FILE_MAP");
   const isGenerateSourceMaps = isEnvEnabled("GENERATE_SOURCE_MAPS");
@@ -133,7 +137,7 @@ export default ({
                 prefix: "modules",
                 useIndexFile: true,
                 recursive: true,
-                nameFilter: [...env.VITE_APP_DOMAIN.split(",")],
+                nameFilter: appDomains,
               }),
               ...scanFiles({
                 dirPath: "src/content",

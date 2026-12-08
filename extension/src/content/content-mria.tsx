@@ -60,6 +60,7 @@ import QuickLogin from "@/components/quick-login/main";
 import { storage } from "@/stores";
 
 import messenger from "@/message";
+import { updateSidebarTools } from "@/content/runtime/sidebar-tools";
 import xhrRules from "@/sfs/xhr-patch/rules";
 import { injectXhrPatch } from "@/sfs/xhr-patch/xhr_message_handler";
 import { createRoot } from "react-dom/client";
@@ -147,28 +148,6 @@ export const tools: Tool[] = [
       {
         id: "getTabInfo",
         label: "获取当前页面tab信息",
-      },
-    ],
-  },
-  {
-    id: "enhanceWeb",
-    label: "网页增强",
-    children: [
-      {
-        id: "enhance-quickLogin",
-        label: "快捷登录",
-      },
-      {
-        id: "enhance-Nav",
-        label: "扩展导航地址",
-      },
-      {
-        id: "enhance-unblockInput",
-        label: "解除输入阻止",
-      },
-      {
-        id: "enhance-editForm",
-        label: "表单配置可视化",
       },
     ],
   },
@@ -847,29 +826,17 @@ export default (ctx: AppContext & { userInfo: any }, config = {}) => {
       initConfigKeys.map((key) => processSingleConfigKey(key, pageContext)),
     );
   };
-  const updateSidebar = async (tools: Tool[]) => {
-    // 侧边栏配置
+  /**
+   * 更新侧边栏工具列表（标识解析、同帧调用、等待就绪统一由 sidebar-tools 处理）
+   */
+  const updateSidebar = async (tools: Tool[]): Promise<void> => {
     try {
-      // 只在主页面更新侧边栏，避免iframe中重复创建
-      if (ctx.self === ctx.top) {
-        const sideBarInstance = ctx.gmod("__MODULE_SIDEBAR");
-        // maLogger.info("当前sidebar实例:", sideBarInstance);
-
-        // 如果sidebar实例不存在，尝试获取sidebar模块并加载
-        if (!sideBarInstance) {
-          // 发送消息给content/index.ts，请求加载sidebar并更新工具
-          messenger.ext.send({
-            type: "UPDATE_SIDEBAR_TOOLS",
-            payload: { tools },
-            target: "content",
-          });
-        } else {
-          // 如果sidebar实例存在，直接调用updateTools
-          sideBarInstance.updateTools(tools);
-        }
+      const updated = await updateSidebarTools(ctx, tools);
+      if (!updated) {
+        maLogger.warn("侧边栏模块尚未就绪，本次工具更新已跳过");
       }
     } catch (error: any) {
-      maLogger.error("发送侧边栏工具更新请求失败:", error.message);
+      maLogger.error("更新侧边栏工具失败:", error?.message ?? error);
     }
   };
 
@@ -882,8 +849,8 @@ export default (ctx: AppContext & { userInfo: any }, config = {}) => {
   );
 
   whenDomReady(() => {
-    // 初始化侧边栏
-    updateSidebar(tools);
+    // 初始化侧边栏（异步等待模块就绪，这里不阻塞后续初始化）
+    void updateSidebar(tools);
   });
   // 初始化消息监听器
   initMessageListener();
