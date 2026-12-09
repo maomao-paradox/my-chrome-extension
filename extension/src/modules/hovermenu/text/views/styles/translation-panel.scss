@@ -52,7 +52,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 12px 10px 14px;
+  padding: 8px 12px 6px 14px;
   cursor: grab;
   user-select: none;
   border-bottom: 1px solid rgba(15, 118, 110, 0.14);
@@ -90,12 +90,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 1px solid rgba(13, 148, 136, 0.16);
-  border-radius: 8px;
-  background: #ecfeff;
+  border: none;
+  background: transparent;
   color: var(--panel-muted);
   font-size: 18px;
   line-height: 1;

@@ -26,7 +26,6 @@ import React, { useState, useEffect, useCallback } from "react";
 import type { Tool } from "@/types";
 import { bus } from "@/event/bus";
 import HoverMenu from "./HoverMenu";
-import FavoriteSitesPanel from "./components/FavoriteSitesPanel";
 import "./styles/index.scss";
 
 /** SidebarApp Props */
@@ -73,9 +72,6 @@ const SidebarApp: React.FC<SidebarAppProps> = ({
   drawerDirection,
   visible = true,
 }) => {
-  // 收藏站点面板是否可见
-  const [favoriteSitesVisible, setFavoriteSitesVisible] = useState(false);
-
   // 本地 tools 副本（可通过事件总线更新）
   const [localTools, setLocalTools] = useState<Tool[]>(tools || DEFAULT_TOOLS);
 
@@ -104,10 +100,6 @@ const SidebarApp: React.FC<SidebarAppProps> = ({
   // 子项点击处理：收藏站点走面板，其它优先 tool.onClick，否则通知 background
   const handleClick = useCallback((it: Tool) => {
     maLogger.log("点击工具项:", it);
-    if (it.id === "favorite-sites") {
-      setFavoriteSitesVisible(true);
-      return;
-    }
     if (it.onClick && typeof it.onClick === "function") {
       it.onClick();
       return;
@@ -133,14 +125,6 @@ const SidebarApp: React.FC<SidebarAppProps> = ({
         getContextTool={getContextTool}
         visible={visible}
         onClick={handleClick}
-      />
-      <FavoriteSitesPanel
-        visible={favoriteSitesVisible}
-        tools={
-          localTools.find((tool) => tool.id === "favorite-sites")?.children ||
-          []
-        }
-        onClose={() => setFavoriteSitesVisible(false)}
       />
     </>
   );

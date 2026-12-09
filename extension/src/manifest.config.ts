@@ -7,25 +7,17 @@ export interface ManifestPageFlags {
   devtools: boolean;
 }
 
-function generateContentScripts() {
-  return [
-    {
-      matches: ["*://*/*"],
-      js: ["content/main"],
-      run_at: "document_start",
-      all_frames: true,
-    },
-  ];
-}
-
 export const createManifest = (pages: ManifestPageFlags) =>
   defineManifest({
     manifest_version: 3,
+    author: { email: "kria.nove@outlook.com" },
     name: "__MSG_pluginName__",
+    homepage_url: "https://github.com/maomao-paradox/my-chrome-extension",
     version: "1.0.1.13",
     description: "__MSG_pluginDesc__",
     default_locale: "zh_CN",
-    // key: "ZXh0ZW5zaW9uX2RlZmF1bHRfcHVibGljX2tleQ==",
+    minimum_chrome_version: "127.0",
+    key: "ZXh0ZW5zaW9uX2RlZmF1bHRfcHVibGljX2tleQ==",
 
     icons: {
       16: "imgs/favicon16.ico" as never,
@@ -72,7 +64,14 @@ export const createManifest = (pages: ManifestPageFlags) =>
       type: "module",
     },
 
-    content_scripts: [...generateContentScripts()],
+    content_scripts: [
+      {
+        matches: ["*://*/*"],
+        js: ["content/main"],
+        run_at: "document_start",
+        all_frames: true,
+      },
+    ],
 
     web_accessible_resources: [
       {
@@ -113,9 +112,9 @@ export const createManifest = (pages: ManifestPageFlags) =>
     },
   });
 
-export default createManifest({
-  popup: true,
-  options: true,
-  sidepanel: true,
-  devtools: true,
-});
+// const manifest = createManifest({
+//   popup: true,
+//   options: true,
+//   sidepanel: true,
+//   devtools: true,
+// });

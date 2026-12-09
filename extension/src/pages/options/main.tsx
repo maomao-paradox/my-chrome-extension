@@ -13,7 +13,6 @@ import {
 } from "@/utils";
 import App from "./App";
 import "./styles/app.scss";
-import "@/assets/styles/element-message-box.scss";
 
 const APP_ROOT_ID = "app";
 

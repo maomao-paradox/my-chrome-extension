@@ -188,34 +188,6 @@ class SideBar implements AppModule {
     }
   }
 
-  /** 将收藏站点转换为侧边栏卡片数据。 */
-  private async loadFavoriteSiteTools(): Promise<void> {
-    try {
-      const sites = await SiteFavoriteStorage.getSites();
-      const favoriteTools: Tool[] = sites.map((site: FavoriteSite) => ({
-        id: `favorite-site-${site.id}`,
-        label: site.title,
-        details: site.url,
-        image: site.faviconUrl || chrome.runtime.getURL("icons/favicon16.ico"),
-        color: "#818cf8",
-      }));
-
-      const updatedTools = [
-        ...this.customTools.filter((tool) => tool.id !== "favorite-sites"),
-        {
-          id: "favorite-sites",
-          label: "收藏站点",
-          icon: IconBookmark,
-          color: "#818cf8",
-          children: favoriteTools,
-        },
-      ];
-      this.updateTools(updatedTools);
-    } catch (error) {
-      maLogger.error("加载收藏站点失败:", error);
-    }
-  }
-
   /**
    * 获取加载事件
    */
@@ -369,7 +341,6 @@ class SideBar implements AppModule {
 
       // 加载书签工具
       await this.loadBookmarkTools();
-      await this.loadFavoriteSiteTools();
 
       // 启停由模块管理器按 hovermenu 配置控制。
       // 设置事件监听器
@@ -392,10 +363,6 @@ class SideBar implements AppModule {
         if (changes.textSelectionToolbookmarks) {
           maLogger.log("书签数据已更新，重新加载");
           this.loadBookmarkTools();
-        }
-        if (changes[FAVORITE_SITES_STORAGE_KEY]) {
-          maLogger.log("收藏站点已更新，重新加载");
-          this.loadFavoriteSiteTools();
         }
       }
     });

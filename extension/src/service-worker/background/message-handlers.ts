@@ -263,26 +263,6 @@ export function createBackgroundMessageHandlers(
         return true;
       }
     },
-
-    OPEN_SITE_FAVORITE: async (payload, _sender, sendResponse) => {
-      try {
-        const url = typeof payload?.url === "string" ? payload.url.trim() : "";
-        if (!/^https?:\/\//i.test(url)) {
-          sendResponse?.({ success: false, error: "收藏站点 URL 无效" });
-          return true;
-        }
-        await chrome.tabs.create({ url, active: true });
-        sendResponse?.({ success: true });
-      } catch (error) {
-        console.error("打开收藏站点失败:", error);
-        sendResponse?.({
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-      return true;
-    },
-
     CREATE_TAB_WITH_SCRIPT: async (payload, _sender, sendResponse) => {
       try {
         const result = await createTabWithScript(payload);

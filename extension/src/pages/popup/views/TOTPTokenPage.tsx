@@ -511,6 +511,7 @@ export const TOTPTokenPage: React.FC = () => {
             className="primary-btn"
             type="button"
             disabled={isSubmitDisabled}
+            onClick={submitAccount}
           >
             {isSubmitting ? "保存中" : "保存令牌"}
           </button>

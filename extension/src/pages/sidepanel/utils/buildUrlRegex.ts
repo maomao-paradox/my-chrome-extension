@@ -308,13 +308,19 @@ export function buildUrlRegexGroups(
   urls: string[],
   opts: BuildOptions = {},
 ): UrlRegexGroup[] {
-  const parsed: ParsedUrl[] = urls
-    .filter((u): u is string => Boolean(u))
-    .map((url) => ({ url, ...parseUrl(url) }));
+  const dataUrlRegex = /^data:/i;
+  const dataUrlSamples: string[] = [];
 
   // 按 host 完整字符串分组（C1）
   const byHost = new Map<string, ParsedUrl[]>();
-  for (const p of parsed) {
+  for (const url of urls) {
+    if (!url) continue;
+    // Data URL 没有 host，单独分组，避免将内联载荷编译成正则。
+    if (dataUrlRegex.test(url)) {
+      dataUrlSamples.push(url);
+      continue;
+    }
+    const p = { url, ...parseUrl(url) };
     const baseHost = p.hostParts.slice(-2).join(".");
     const list = byHost.get(baseHost);
     if (list) list.push(p);
@@ -349,6 +355,16 @@ export function buildUrlRegexGroups(
         reliable: sub.length > 1,
       });
     }
+  }
+
+  if (dataUrlSamples.length) {
+    groups.push({
+      pattern: dataUrlRegex.source,
+      regex: dataUrlRegex,
+      samples: dataUrlSamples,
+      ok: true,
+      reliable: dataUrlSamples.length > 1,
+    });
   }
 
   return groups;

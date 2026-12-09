@@ -35,12 +35,18 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   stroke-width: 2;
   stroke-linecap: round;
   opacity: 0.9;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--sidebar-brand-color, #7af7d0) 60%, transparent));
+  filter: drop-shadow(
+    0 0 6px
+      color-mix(in srgb, var(--sidebar-brand-color, #7af7d0) 60%, transparent)
+  );
 }
 
 .pie-band__cursor {
   fill: var(--sidebar-brand-color, #7af7d0);
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--sidebar-brand-color, #7af7d0) 80%, transparent));
+  filter: drop-shadow(
+    0 0 6px
+      color-mix(in srgb, var(--sidebar-brand-color, #7af7d0) 80%, transparent)
+  );
 }
 
 /* 圆盘 */
@@ -112,6 +118,7 @@ $ease: cubic-bezier(0.22, 1, 0.36, 1);
   word-break: break-word;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .pie-sector--l2 .pie-sector__label {
