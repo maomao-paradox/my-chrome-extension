@@ -1,15 +1,26 @@
-!(function () {
+/**
+ * @name editComponent
+ * @description 适用于mria的vue2组件编辑脚本
+ * @copyright manteia
+ */
+(() => {
+  "use strict";
   let formRightElement = document.querySelector(
       "#app > div > div.form-area > div.form-right",
     ),
+    // @ts-ignore
     vueInstance = formRightElement.children[0].__vue__,
     formData = {
       ...vueInstance.form,
     },
     hasChangedCode = !1;
   const originalCode = formData.code,
-    getElementById = (id) => document.getElementById(id),
-    createElement = (tag, attrs, children) => {
+    $ = (id: string) => document.getElementById(id),
+    createElement = (
+      tag: string,
+      attrs: any,
+      children?: any[],
+    ): HTMLElement | null => {
       const element = document.createElement(tag);
       if (typeof attrs === "object" && Object.keys(attrs).length > 0) {
         for (const key in attrs) {
@@ -25,20 +36,36 @@
             }
           }
         }
-        if (Array.isArray(children) && children.length > 0) {
+        if (children && Array.isArray(children) && children.length > 0) {
           for (const child of children) {
             typeof child === "string"
-              ? element.appendChild(createElement("span", { innerText: child }))
+              ? element.appendChild(
+                  createElement("span", { innerText: child })!,
+                )
               : element.appendChild(child);
           }
         }
         return element;
       }
+      return null;
     },
-    deepUpdateFormList = (form) => {
+    [div, button, span, input, i, textarea, label] = [
+      "div",
+      "button",
+      "span",
+      "input",
+      "i",
+      "textarea",
+      "label",
+    ].map(
+      (tag) => (attrs: any, children?: any[]) =>
+        createElement(tag, attrs, children),
+    ),
+    deepUpdateFormList = (form: any) => {
       const formList = document.querySelector(
         "#app > div.form-design > div.form-area > div.form-main > form",
-      ).__vue__.$parent.formList;
+        // @ts-ignore
+      )?.__vue__?.$parent?.formList;
 
       for (let i = 0; i < formList.length; i++) {
         if (formList[i].code === originalCode) {
@@ -63,8 +90,7 @@
           ? deepUpdateFormList(formData)
           : vueInstance.$emit("change", formData));
     },
-    rightAttributePanel = createElement(
-      "div",
+    rightAttributePanel = div(
       {
         className: "form-right",
         id: "jsonDisplayContainer",
@@ -72,35 +98,31 @@
           "width: 300px; border: 1px solid #e1e3e7; background-color: #fff; overflow-y: auto;",
       },
       [
-        createElement("button", {
+        button({
           className:
             "el-button el-button--default el-button--small el-button--primary",
           style: "width: auto; height: 30px; margin: 10px;",
           innerText: "以文本格式编辑",
           onclick: function () {
-            (document.body.appendChild(
-              createElement("div", {
+            document.body.appendChild(
+              div({
                 className: "v-modal",
                 id: "v-shadow",
                 tabindex: "0",
                 style: "z-index: 2002;",
-              }),
-            ),
-              document.body.appendChild(jsonModal),
-              (getElementById("jsonText").value = JSON.stringify(
-                formData,
-                null,
-                2,
-              )));
+              })!,
+            );
+            document.body.appendChild(jsonModal!);
+            // @ts-ignore
+            $("jsonText").value = JSON.stringify(formData, null, 2);
           },
         }),
-        createElement(
-          "div",
+        div(
           {
             style: "font-size: 16px;margin: 15px;",
           },
           [
-            createElement("div", {
+            div({
               id: "jsonDisplay",
               style: "margin-left:-20px",
             }),
@@ -110,7 +132,7 @@
                 style: "width: 100%; text-align: center; margin-top: inherit;",
               },
               [
-                createElement("button", {
+                button({
                   className:
                     "el-button mt-button el-button--primary mt-button--primary",
                   style: "width: auto;height: 30px;",
@@ -123,10 +145,10 @@
         ),
       ],
     ),
-    renderFormConfig = (value, container) => {
+    renderFormConfig = (value: any, container: HTMLElement) => {
       // 先清空容器
       // container.innerHTML = '';
-      const parentDataset = container.dataset || container.parentNode.dataset;
+      const parentDataset = container.dataset || container?.parentNode?.dataset;
       if (Object.keys(parentDataset).length === 0) {
         ((parentDataset.depth = 0), (parentDataset.path = ""));
       }
@@ -140,8 +162,7 @@
         for (const key in value) {
           if (value.hasOwnProperty(key)) {
             const { depth, path } = parentDataset;
-            const objDiv = createElement(
-                "div",
+            const objDiv = div(
                 {
                   className: "json-item",
                   style: "margin-left:20px;text-align:left;width:100%;",
@@ -151,7 +172,7 @@
                   },
                 },
                 [
-                  createElement("label", {
+                  label({
                     className: "el-form-item__label",
                     style: "text-align:left;width:100%;",
                     innerText: key,
@@ -166,8 +187,7 @@
         // 解析列表
         value.forEach((item, index) => {
           let { depth, path } = parentDataset,
-            arrDiv = createElement(
-              "div",
+            arrDiv = div(
               {
                 className: "json-item",
                 style: "margin-left:20px;text-align:left;width:100%;",
@@ -177,7 +197,7 @@
                 },
               },
               [
-                createElement("label", {
+                label({
                   className: "el-form-item__label",
                   style: "text-align:left;width:100%;",
                   innerText: `[${index}]`,
@@ -188,8 +208,7 @@
         });
       } else if (typeof value === "boolean") {
         // bool类型
-        const checkboxInput = createElement(
-          "input",
+        const checkboxInput = input(
           {
             type: "checkbox",
             className: "el-switch__input",
@@ -201,8 +220,7 @@
         );
 
         // 创建左侧标签
-        const leftLabel = createElement(
-          "span",
+        const leftLabel = span(
           {
             className: "el-switch__label el-switch__label--left",
             "aria-hidden": "true",
@@ -211,8 +229,7 @@
         );
 
         // 创建滑块核心
-        const core = createElement(
-          "span",
+        const core = span(
           {
             className: "el-switch__core",
             style: { width: "40px" },
@@ -221,8 +238,7 @@
         );
 
         // 创建右侧标签
-        const rightLabel = createElement(
-          "span",
+        const rightLabel = span(
           {
             className: "el-switch__label el-switch__label--right",
           },
@@ -230,11 +246,10 @@
         );
 
         value
-          ? rightLabel.classList.add("is-active")
-          : leftLabel.classList.add("is-active");
+          ? rightLabel?.classList.add("is-active")
+          : leftLabel?.classList.add("is-active");
 
-        const switchElement = createElement(
-          "div",
+        const switchElement = div(
           {
             className: "el-switch switch",
             role: "switch",
@@ -242,51 +257,50 @@
           },
           [leftLabel, checkboxInput, core, rightLabel],
         );
-        value && switchElement.classList.add("is-checked");
+        value && switchElement?.classList.add("is-checked");
 
         // 创建表单项目内容
         container.appendChild(
-          createElement(
-            "div",
+          div(
             {
               className: "el-form-item__content",
             },
             [switchElement],
-          ),
+          )!,
         );
         // 添加点击事件监听器以切换开关状态
-        switchElement.addEventListener("click", function (event) {
+        switchElement?.addEventListener("click", function (event) {
           this.classList.toggle("is-checked");
           const ariaChecked = this.getAttribute("aria-checked");
           this.setAttribute("aria-checked", !ariaChecked);
-          rightLabel.classList.toggle("is-active");
-          leftLabel.classList.toggle("is-active");
+          rightLabel?.classList.toggle("is-active");
+          leftLabel?.classList.toggle("is-active");
 
           if (this.classList.contains("is-checked")) {
-            leftLabel.setAttribute("aria-hidden", "true");
-            rightLabel.removeAttribute("aria-hidden");
+            leftLabel?.setAttribute("aria-hidden", "true");
+            rightLabel?.removeAttribute("aria-hidden");
           } else {
-            rightLabel.setAttribute("aria-hidden", "true");
-            leftLabel.removeAttribute("aria-hidden");
+            rightLabel?.setAttribute("aria-hidden", "true");
+            leftLabel?.removeAttribute("aria-hidden");
           }
 
           // 切换复选框状态
-          checkboxInput.checked = !checkboxInput.checked;
+          checkboxInput.checked = !checkboxInput?.checked;
           updateFormData(event);
         });
       } else {
         // 解析基本类型
         container.appendChild(
-          createElement("input", {
+          input({
             type: "text",
             value: value,
             className: "el-input__inner",
             onchange: updateFormData,
-          }),
+          })!,
         );
       }
     },
-    updateFormData = (event) => {
+    updateFormData = (event: Event | TouchEvent) => {
       let targetElement = event.target || event.currentTarget,
         value =
           targetElement.type === "checkbox"
@@ -312,40 +326,33 @@
         console.log(currentData);
       }
     },
-    closeJsonModal = () => {
-      (getElementById("jsonModal").remove(),
-        getElementById("v-shadow").remove());
-    },
-    jsonModal = createElement(
-      "div",
+    closeJsonModal = () => ($("jsonModal").remove(), $("v-shadow").remove()),
+    jsonModal = div(
       {
         id: "jsonModal",
         className: "el-dialog__wrapper",
         style: "z-index: 2003;",
       },
       [
-        createElement(
-          "div",
+        div(
           {
             className: "el-dialog",
             role: "dialog",
             "aria-modal": true,
             style:
-              "width: 800px; height: 600px; margin: 0 auto; padding: 0; border-radius: 4px; background-color: #fff;",
+              "width: 800px; margin: 0 auto; padding: 0; border-radius: 4px; background-color: #fff;",
           },
           [
-            createElement(
-              "div",
+            div(
               {
                 className: "el-dialog__header",
               },
               [
-                createElement("span", {
+                span({
                   className: "el-dialog__title",
                   textContent: "配置编辑器",
                 }),
-                createElement(
-                  "button",
+                button(
                   {
                     type: "button",
                     className: "el-dialog__headerbtn",
@@ -354,22 +361,21 @@
                     onclick: closeJsonModal,
                   },
                   [
-                    createElement("i", {
+                    i({
                       className: "el-dialog__close el-icon el-icon-close",
                     }),
                   ],
                 ),
               ],
             ),
-            createElement(
-              "div",
+            div(
               {
                 className: "el-dialog__body",
                 style:
                   "padding: 0;width:auto;height:450px;overflow-y: inherit;",
               },
               [
-                createElement("textarea", {
+                textarea({
                   id: "jsonText",
                   className: "el-textarea__inner",
                   style:
@@ -387,14 +393,13 @@
                 }),
               ],
             ),
-            createElement(
-              "div",
+            div(
               {
                 className: "el-dialog__footer",
                 style: "text-align: center; padding: 10px;",
               },
               [
-                createElement("button", {
+                button({
                   className:
                     "el-button el-button--default el-button--small el-button--primary",
                   style: "width: auto;height: 30px;",
@@ -406,7 +411,7 @@
                       closeJsonModal());
                   },
                 }),
-                createElement("button", {
+                button({
                   className:
                     "el-button mt-button el-button--submain mt-button--submain",
                   style: "width: auto;height: 30px;",
@@ -419,8 +424,8 @@
         ),
       ],
     );
-  (formRightElement.parentNode.appendChild(rightAttributePanel),
+  (formRightElement?.parentNode?.appendChild(rightAttributePanel!),
     console.log(formData));
-  const jsonDisplayElement = getElementById("jsonDisplay");
+  const jsonDisplayElement = $("jsonDisplay");
   renderFormConfig(formData, jsonDisplayElement);
 })();

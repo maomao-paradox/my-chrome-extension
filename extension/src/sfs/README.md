@@ -1,6 +1,9 @@
-### 单文件脚本（SFS）
-
-不依赖于其他模块或第三方库，使用纯净的js实现，除了类型定义之外，单个文件不应该引入任何外部资源。
+---
+name: Immediately Invoked Function Expression（IIFE）
+workspace: src/sfs
+type: IIFE
+description: 立即执行的函数表达式，不依赖于其他模块或第三方库，使用纯净的js实现，除了类型定义之外，单个文件不应该引入任何外部资源。
+---
 
 ### 新增脚本
 

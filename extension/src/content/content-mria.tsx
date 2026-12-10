@@ -752,31 +752,16 @@ export default (ctx: AppContext & { userInfo: any }, config = {}) => {
 
     editComponent: () => {
       waitForSelector({
-        selector: "div#tab-first",
+        selector: "div#tab-first.is-active",
         filter: (el: HTMLElement) => el.textContent?.trim() !== "",
         callback: (el: HTMLElement) => {
           const t = document.querySelector("#jsonDisplayContainer");
           const i = document.querySelector("#injecte-script");
           t && t.remove();
           i && i.remove();
-          addElementToDom({
-            tag: "button",
-            attrs: {
-              className:
-                "el-button mt-button el-button--table mt-button--table",
-              innerText: "修改属性",
-            },
-            eventlistener: {
-              click: (j: Event) => {
-                const target = j.target || j.currentTarget;
-                if (target instanceof HTMLElement) {
-                  injectScriptToActivateTab({
-                    file: getSingleFileScript("editComponent"),
-                  });
-                }
-              },
-            },
-          })(el, "afterend");
+          injectScriptToActivateTab({
+            file: getSingleFileScript("editComponent"),
+          });
         },
       });
     },

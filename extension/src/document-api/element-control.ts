@@ -95,20 +95,18 @@ export function setElEventListeners(
 }
 
 export function createEl(options: CreateElemOpts): HTMLElement {
-  const { el, tag, attrs, style, eventlistener, children } = options;
+  const { tag, attrs, style, eventlistener, children } = options;
 
   let newEl: HTMLElement | undefined;
   if (typeof tag === "string") {
     newEl = document.createElement(tag) as HTMLElement;
-  } else if (el instanceof HTMLElement) {
-    newEl = el as HTMLElement;
   }
   if (!newEl) {
-    throw new Error("createEl error: tag is not a string or HTMLElement");
+    throw new Error(`createEl error: ${tag} is not a valid tag string`);
   }
 
   if (tag === "button") {
-    (el as HTMLButtonElement).type = "button";
+    (newEl as HTMLButtonElement).type = "button";
   }
   if (attrs) {
     setElAttributes(newEl, attrs);
@@ -180,7 +178,7 @@ const createDomElement = (opts: AddElemOpts): HTMLElement => {
       children,
     });
   }
-  return createEl({ el, tag, attrs, style, eventlistener, children });
+  return createEl({ tag, attrs, style, eventlistener, children });
 };
 
 /**
