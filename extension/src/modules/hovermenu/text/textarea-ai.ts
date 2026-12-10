@@ -23,9 +23,17 @@ const ERROR_ATTR = "data-ma-textarea-ai-error";
 const GENERATE_TIMEOUT_MS = 60000;
 
 const SYSTEM_PROMPT = [
-  "你是一个网页表单写作助手。",
-  "请根据输入框 placeholder 生成可直接填入 textarea 的正文。",
-  "只输出正文，不要解释、不要 Markdown 代码块、不要添加前后缀说明。",
+  "---",
+  "name: textarea-ai",
+  "version: 1.0.0.2",
+  "description: 根据 网址标题、输入框标签、占位提示和用户要求 生成可直接填入 textarea 的正文。",
+  "rules:",
+  "  - 优先考虑用户要求",
+  "  - 只输出正文，不要解释",
+  "  - 不要 Markdown 代码块",
+  "  - 不要添加前后缀说明",
+  "slug: textarea-ai",
+  "---",
 ].join("\n");
 
 const createMessageId = (): string =>
@@ -196,22 +204,15 @@ export const buildPrompt = (
 
   const baseParts = [
     `页面标题：${document.title || "未命名页面"}`,
-    `页面地址：${location.href}`,
     label ? `输入框标签：${label}` : "",
-    placeholder ? `placeholder：${placeholder}` : "",
+    placeholder ? `输入框占位提示：${placeholder}` : "",
     maxLength ? `最大长度：${maxLength} 个字符` : "",
-    "",
+    userPrompt ? `用户要求：${userPrompt}` : "",
   ]
     .filter(Boolean)
     .join("\n");
 
-  const instruction = userPrompt?.trim()
-    ? `请根据以下要求生成一段适合填入该 textarea 的内容：\n${userPrompt.trim()}\n\n只输出正文，不要解释、不要 Markdown 代码块、不要添加前后缀说明。`
-    : placeholder
-      ? "请生成一段适合填入该 textarea 的内容。内容需要贴合 placeholder 的要求，语气自然、具体，只输出正文，不要解释、不要 Markdown 代码块、不要添加前后缀说明。"
-      : "请生成一段适合填入该 textarea 的内容。语气自然、具体，只输出正文，不要解释、不要 Markdown 代码块、不要添加前后缀说明。";
-
-  return `${baseParts}\n${instruction}`;
+  return `请根据以下信息生成一段适合填入该 textarea 的内容：\n${baseParts}`;
 };
 
 const setNativeTextareaValue = (
@@ -273,7 +274,10 @@ const generateTextareaContent = async (
     signal?.addEventListener("abort", abort, { once: true });
 
     port.onMessage.addListener((message) => {
-      if (message.payload?.messageId && message.payload.messageId !== messageId) {
+      if (
+        message.payload?.messageId &&
+        message.payload.messageId !== messageId
+      ) {
         return;
       }
 
@@ -299,7 +303,15 @@ const generateTextareaContent = async (
       }
 
       if (message.type === "AI_CONVERSATION_ERROR") {
-        settle(() => reject(new Error(message.payload?.error || message.payload?.message || "AI 生成失败")));
+        settle(() =>
+          reject(
+            new Error(
+              message.payload?.error ||
+                message.payload?.message ||
+                "AI 生成失败",
+            ),
+          ),
+        );
       }
     });
 
@@ -421,9 +433,7 @@ const getCandidateTextareas = (
 
   if ("querySelectorAll" in root) {
     textareas.push(
-      ...Array.from(
-        root.querySelectorAll<HTMLTextAreaElement>("textarea"),
-      ),
+      ...Array.from(root.querySelectorAll<HTMLTextAreaElement>("textarea")),
     );
   }
 
@@ -526,11 +536,20 @@ export class TextareaAIControls {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["class", "style", "placeholder", "disabled", "readonly"],
+      attributeFilter: [
+        "class",
+        "style",
+        "placeholder",
+        "disabled",
+        "readonly",
+      ],
     });
     const { signal } = this;
     window.addEventListener("resize", this.scheduleSync, { signal });
-    window.addEventListener("scroll", this.scheduleSync, { capture: true, signal });
+    window.addEventListener("scroll", this.scheduleSync, {
+      capture: true,
+      signal,
+    });
     document.addEventListener("focusin", this.scheduleSync, { signal });
   }
 
@@ -552,7 +571,9 @@ export class TextareaAIControls {
 
   private sync(): void {
     if (this.signal.aborted) return;
-    const candidates = new Set([...document.querySelectorAll("textarea")].filter(isTextareaCandidate));
+    const candidates = new Set(
+      [...document.querySelectorAll("textarea")].filter(isTextareaCandidate),
+    );
     for (const [textarea, button] of this.buttons) {
       if (!candidates.has(textarea) || !button.isConnected) {
         button.remove();
@@ -575,13 +596,20 @@ export class TextareaAIControls {
     }
   }
 
-  private setDotState(button: HTMLButtonElement, state: string, label: string): void {
+  private setDotState(
+    button: HTMLButtonElement,
+    state: string,
+    label: string,
+  ): void {
     button.dataset.state = state;
     button.title = label;
     button.setAttribute("aria-label", label);
   }
 
-  private showDialog(textarea: HTMLTextAreaElement, button: HTMLButtonElement): void {
+  private showDialog(
+    textarea: HTMLTextAreaElement,
+    button: HTMLButtonElement,
+  ): void {
     if (this.dialog || this.signal.aborted) return;
     const overlay = document.createElement("div");
     overlay.className = "textarea-ai-prompt-overlay";
@@ -604,20 +632,30 @@ export class TextareaAIControls {
       this.closeDialog();
       void this.fill(textarea, button, input.value.trim());
     };
-    overlay.querySelector(".textarea-ai-prompt-close")!.addEventListener("click", () => this.closeDialog());
-    overlay.querySelector(".textarea-ai-prompt-btn-cancel")!.addEventListener("click", () => this.closeDialog());
-    overlay.querySelector(".textarea-ai-prompt-btn-confirm")!.addEventListener("click", submit);
+    overlay
+      .querySelector(".textarea-ai-prompt-close")!
+      .addEventListener("click", () => this.closeDialog());
+    overlay
+      .querySelector(".textarea-ai-prompt-btn-cancel")!
+      .addEventListener("click", () => this.closeDialog());
+    overlay
+      .querySelector(".textarea-ai-prompt-btn-confirm")!
+      .addEventListener("click", submit);
     overlay.addEventListener("click", (event) => {
       if (event.target === overlay) this.closeDialog();
     });
     this.dialogEvents = new AbortController();
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") this.closeDialog();
-      else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-        event.preventDefault();
-        submit();
-      }
-    }, { signal: this.dialogEvents.signal });
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "Escape") this.closeDialog();
+        else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault();
+          submit();
+        }
+      },
+      { signal: this.dialogEvents.signal },
+    );
     this.dialog = overlay;
     this.root.append(overlay);
     input.focus();
@@ -630,17 +668,30 @@ export class TextareaAIControls {
     this.dialog = undefined;
   }
 
-  private async fill(textarea: HTMLTextAreaElement, button: HTMLButtonElement, prompt: string): Promise<void> {
+  private async fill(
+    textarea: HTMLTextAreaElement,
+    button: HTMLButtonElement,
+    prompt: string,
+  ): Promise<void> {
     if (this.signal.aborted) return;
     this.generating = true;
     this.setDotState(button, "generating", "AI 正在填写此 textarea");
     try {
-      const result = await fillTextareaElementByAI(textarea, prompt, this.signal);
+      const result = await fillTextareaElementByAI(
+        textarea,
+        prompt,
+        this.signal,
+      );
       if (this.signal.aborted) return;
       this.setDotState(button, result.success ? "filled" : "error", result.msg);
       if (result.success) toast.success(result.msg);
     } catch (error) {
-      if (!this.signal.aborted) this.setDotState(button, "error", error instanceof Error ? error.message : String(error));
+      if (!this.signal.aborted)
+        this.setDotState(
+          button,
+          "error",
+          error instanceof Error ? error.message : String(error),
+        );
     } finally {
       this.generating = false;
       this.scheduleSync();

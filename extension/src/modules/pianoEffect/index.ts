@@ -37,7 +37,6 @@ class PianoEffect implements AppModule {
   private audioContext: AudioContext | null = null;
   private soundBuffers: Map<string, AudioBuffer> = new Map();
   private keySoundMap: Map<string, string> = new Map();
-  private rainTextModule: any = null; // 使用wzyTool实例
 
   constructor() {
     // 初始化按键与音效文件的映射
@@ -258,16 +257,6 @@ class PianoEffect implements AppModule {
 
     this.isEnabled = false;
     document.removeEventListener("keydown", this.handleKeyPress);
-
-    // 停止并销毁wzyTool
-    if (this.rainTextModule) {
-      try {
-        this.rainTextModule.destroy();
-        this.rainTextModule = null;
-      } catch (error) {
-        maLogger.error("Failed to destroy wzyTool:", error);
-      }
-    }
 
     // 保存设置到本地存储，添加错误处理
     try {
