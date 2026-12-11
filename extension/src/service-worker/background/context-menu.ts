@@ -24,11 +24,6 @@ const menuList: MenuItem[] = [
     title: "在此站点禁用/启用扩展",
     contexts: ["all"],
   },
-  {
-    id: "SAVE_CURRENT_SITE",
-    title: "收藏当前站点",
-    contexts: ["page", "frame"],
-  },
 ];
 
 const menuHandlers: ContextMenuHandler = {

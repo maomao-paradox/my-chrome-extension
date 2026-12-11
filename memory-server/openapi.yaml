@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: KIRA:NOVE 记忆系统后端 API
+  title: Nautilus 记忆系统后端 API
   version: "1.0.0"
   description: |
     为浏览器扩展记忆系统提供的独立后端服务（Rust + axum + SQLite）。

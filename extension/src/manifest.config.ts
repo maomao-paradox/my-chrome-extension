@@ -12,7 +12,7 @@ export const createManifest = (pages: ManifestPageFlags) =>
     manifest_version: 3,
     author: { email: "kria.nove@outlook.com" },
     name: "__MSG_pluginName__",
-    homepage_url: "https://github.com/maomao-paradox/my-chrome-extension",
+    homepage_url: "https://github.com/maomao-paradox/Nautilus",
     version: "1.0.1.13",
     description: "__MSG_pluginDesc__",
     default_locale: "zh_CN",

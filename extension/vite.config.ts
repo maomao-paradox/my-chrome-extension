@@ -23,9 +23,9 @@ export default ({
   isPreview: boolean;
 }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  console.log("启用的内容脚本:", env.VITE_CONTENT_DOMAIN.split(",").join(" | "));
+  console.log("内容脚本:", env.VITE_CONTENT_DOMAIN.split(",").join(" | "));
   const appDomains = resolveAppDomains(env.VITE_APP_DOMAIN);
-  console.log("启用的模组:", appDomains.join(" | "));
+  console.log("启用模组:", appDomains.join(" | "));
 
   const isEnvEnabled = (key: string, defaultValue = true): boolean =>
     env[key] === undefined ? defaultValue : env[key].toLowerCase() !== "false";

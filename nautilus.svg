@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-labelledby="title">
+  <title id="title">Nautilus — 鹦鹉螺标志</title>
+  <defs>
+    <linearGradient id="ocean" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#153955"/>
+      <stop offset="1" stop-color="#071727"/>
+    </linearGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#a6f4d7"/>
+      <stop offset="1" stop-color="#4cc4ef"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="188" height="188" rx="46" fill="url(#ocean)" stroke="#2e5870" stroke-width="2"/>
+  <circle cx="96" cy="96" r="72" fill="none" stroke="#70d7e2" stroke-opacity=".19" stroke-dasharray="2 7"/>
+  <g fill="none" stroke="url(#shell)" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M151 114c0 28-24 47-55 47-35 0-63-27-63-62 0-36 29-64 65-64 32 0 57 24 57 54 0 26-21 47-47 47-23 0-41-16-41-37 0-18 14-32 32-32 16 0 29 11 29 26 0 12-9 21-20 21-9 0-16-6-16-14 0-6 4-10 10-10" stroke-width="5"/>
+    <path d="M49 57c9 3 17 9 22 18M34 92c12-2 23-1 33 5m-23 39c9-8 18-13 30-15m9 38c4-11 10-19 18-24m25 19c0-8-2-14-6-20M85 36c5 9 7 19 6 31m32-26c0 11-3 21-9 29m33-7c-6 9-13 15-22 18" stroke-width="2.4" opacity=".56"/>
+  </g>
+  <circle cx="102" cy="90" r="3.5" fill="#e0fff6"/>
+</svg>

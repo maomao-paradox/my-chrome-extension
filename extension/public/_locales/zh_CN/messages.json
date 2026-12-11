@@ -1,6 +1,6 @@
 {
-	"pluginName": {"message": "KRIA-NOVE"},
-	"pluginDesc": {"message": "NOVE 扩展，一个多功能的浏览器扩展。"},
+	"pluginName": {"message": "Nautilus"},
+	"pluginDesc": {"message": "Nautilus，一个多功能的浏览器扩展。"},
 	"pluginVersion": {"message": "1.0.10"},
-	"popupTitle": {"message": "KRIA NOVE"}
+	"popupTitle": {"message": "Nautilus"}
 }

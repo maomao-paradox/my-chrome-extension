@@ -1,6 +1,6 @@
 # memory-server
 
-KIRA:NOVE 记忆系统的 Rust 后端：axum + SQLite（sqlx，WAL 模式），为浏览器扩展提供分层记忆的 REST API，承接扩展端全部记忆领域模型与算法。
+Nautilus 记忆系统的 Rust 后端：axum + SQLite（sqlx，WAL 模式），为浏览器扩展提供分层记忆的 REST API，承接扩展端全部记忆领域模型与算法。
 
 ## 架构概览
 

@@ -51,17 +51,17 @@ export function isValidJS(codeString: string): boolean {
     return false;
   }
 }
-export function randomSelect(
-  a: Array<string | number>,
+export function randomSelect<T>(
+  a: Array<T>,
   n = 1,
-): string | number | Array<string | number> {
+): T | Array<T> {
   if (n === 1) {
     return a[Math.floor(Math.random() * a.length)];
   }
   if (n === -1) {
     n = Math.round(Math.random() * a.length);
   }
-  function shuffle(array: Array<string | number>) {
+  function shuffle(array: Array<T>) {
     for (let i = array.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [array[i], array[j]] = [array[j], array[i]];

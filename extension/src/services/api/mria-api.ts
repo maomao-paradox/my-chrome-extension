@@ -202,7 +202,11 @@ export async function searchFlow(
     page: 1,
     page_size: 20,
     menu_code: "FlowSettingManage",
-  }).then((res: any) => res.data?.data || []);
+  }).then(
+    (res: any) =>
+      // 12/10号 修复问题：获取到的流程节点配置为空时，创建疗程会失败，所以要过滤改流程
+      res.data?.data?.filter((item: any) => item.node_config?.length > 0) || [],
+  );
 
   if (res.length > 0) {
     for (const item of res) {
@@ -595,8 +599,8 @@ export async function registerPatient(
       face_id: "",
       head_img: head_img_url,
       form_template: {
-        form_code: await form_code,
-        components: await components,
+        form_code: form_code,
+        components: components,
         version: 0,
       },
       register_code: "",
@@ -685,8 +689,7 @@ export async function createTreatflow(
   try {
     const flow_code =
       (await searchFlow.call(this, "通用流程")) ||
-      (await searchFlow.call(this, "完整流程")) ||
-      (await searchFlow.call(this, "外照射流程"));
+      (await searchFlow.call(this, ""));
 
     const diagnoses = randomSelect(
       await getDiagnosis
@@ -697,10 +700,10 @@ export async function createTreatflow(
     const data = {
       treatment_area: [["头颈部", "鼻咽"]],
       sick_type_code: "原发",
-      flow_code: await flow_code,
+      flow_code: flow_code,
       treat_aim: "根治",
       reason: "首程治疗",
-      diagnoses: await diagnoses,
+      diagnoses: diagnoses,
       tnm_component: {},
       combine_stage: "",
       stage_accord: "",
@@ -799,6 +802,12 @@ export function findComponentCodeByName(
   }
 }
 
+interface SelectOption {
+  key: string;
+  value: string;
+  label: string;
+}
+
 // 写入表单数据
 export function writeForm(
   components: any[],
@@ -808,20 +817,56 @@ export function writeForm(
   const componentsCopy = [...components],
     formDataCopy = { ...formData };
 
-  function processComponent(component: any, data: any): void {
-    if (component && typeof component === "object") {
+  function processComponent(
+    component: any,
+    data: any,
+    parent_ids?: string,
+  ): void {
+    if (Object.keys(data).length === 0) {
+      return;
+    }
+    if (
+      component &&
+      typeof component === "object" &&
+      Object.keys(component).length > 0
+    ) {
       const { code, component_type_code } = component;
       const key = Object.keys(data).includes(code) ? code : component_type_code;
 
       if (key && data[key] !== undefined) {
         component[attribute] = data[key];
+        maLogger.log(`写入组件${component.name}的值为${data[key]}`);
         delete data[key];
+      } else if (
+        component.component_type_code === "select" &&
+        component.value_template.length > 0
+      ) {
+        component[attribute] = (
+          randomSelect<SelectOption>(component.value_template) as SelectOption
+        ).value;
+        maLogger.log(`写入组件${component.name}的值为${component[attribute]}`);
+      } else if (component.is_required) {
+        maLogger.log(`必填项${component.name}未提供值`);
       }
 
+      // 为每个组件补充
+      // "ids": "COMPON1796889998998276147.72585887805",
+      // "parent_ids": "LISTCOMPON1796889998998122477.7409793997",
+      // "vaildate": false,
+      // "lenVaildate": false,
+      // "value_text": ""
+      component.parent_ids = parent_ids || "";
+      component.vaildate = false;
+      component.lenVaildate = false;
+      component.value_text = "";
+
       if (component.children && component.children.length > 0) {
+        component.ids = "LISTCOMPON" + Date.now() + component.code;
         component.children.forEach((child: any) =>
-          processComponent(child, data),
+          processComponent(child, data, component.ids),
         );
+      } else {
+        component.ids = "COMPON" + Date.now() + component.code;
       }
     }
   }

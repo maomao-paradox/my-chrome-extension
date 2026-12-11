@@ -81,30 +81,7 @@ class SideBar implements AppModule {
         label: "关于",
         icon: IconDocument,
         color: "#409eff",
-        children: [{ id: "hello", label: "bug", icon: IconDocument }],
-      },
-      {
-        id: "2",
-        label: "从三个选项中发现一个",
-        icon: IconDocument,
-        color: "#67c23a",
-        children: [
-          {
-            id: "2-1",
-            label: "喝一口水",
-            details: "补充水分，保持身体水分平衡，提高工作效率",
-          },
-          {
-            id: "2-2",
-            label: "伸个懒腰",
-            details: "缓解肌肉紧张，促进血液循环，减轻久坐带来的疲劳",
-          },
-          {
-            id: "2-3",
-            label: "眺望窗外",
-            details: "放松眼部肌肉，缓解视疲劳，调节心情，提高工作效率",
-          },
-        ],
+        children: [{ id: "hello", label: "hello~", icon: IconDocument }],
       },
     ];
 
@@ -302,7 +279,9 @@ class SideBar implements AppModule {
       const wasMounted = Boolean(this._root);
       if (!wasMounted) await this.inject({ visible: true });
       if (!this.isEnabled || !this._root) return;
-      const brandColor = normalizeSidebarBrandColor(this.textOptions.brandColor);
+      const brandColor = normalizeSidebarBrandColor(
+        this.textOptions.brandColor,
+      );
       this._container?.style.setProperty("--sidebar-brand-color", brandColor);
       this.textFeatures.enable(this._ctx, { ...this.textOptions, brandColor });
       if (!wasMounted) window.dispatchEvent(this.loadSidebarEvent);

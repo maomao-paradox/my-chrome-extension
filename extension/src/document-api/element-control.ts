@@ -94,7 +94,7 @@ export function setElEventListeners(
   }
 }
 
-export function createEl(options: CreateElemOpts): HTMLElement {
+export function createEl(options: Omit<CreateElemOpts, "el">): HTMLElement {
   const { tag, attrs, style, eventlistener, children } = options;
 
   let newEl: HTMLElement | undefined;
@@ -129,7 +129,23 @@ export function createEl(options: CreateElemOpts): HTMLElement {
 export function cloneEl(el: HTMLElement, options: CloneElemOpts): HTMLElement {
   const { deep, attrs, style, eventlistener, children } = options;
   const cloned = el.cloneNode(deep) as HTMLElement;
-  return createEl({ el: cloned, attrs, style, eventlistener, children });
+  if (attrs) {
+    setElAttributes(cloned, attrs);
+  }
+  if (style) {
+    setElStyle(cloned, style);
+  }
+  if (eventlistener) {
+    setElEventListeners(cloned, eventlistener);
+  }
+  if (children && Array.isArray(children) && children.length > 0) {
+    children.forEach((child) => {
+      cloned.appendChild(
+        child instanceof HTMLElement ? child : createEl(child),
+      );
+    });
+  }
+  return cloned;
 }
 
 const setupAutoRemove = ($el: HTMLElement, delay: number): void => {
